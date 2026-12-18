@@ -6,6 +6,7 @@ import { getJson } from "./api.js";
 import { confirmDialog } from "./dialog.js";
 import { $, h, icon } from "./dom.js";
 import { log } from "./log.js";
+import { SPEEDS } from "../shared/speeds.js";
 import { createCityPicker } from "./citypicker.js";
 import { coordsToLatLng, homePadding, toLatLng } from "./map.js";
 import { showError } from "./toast.js";
@@ -80,8 +81,17 @@ export function initDirections(map, { selectTab }) {
 
   const setMode = (m) => {
     mode = m;
-    // Walking Speed only matters on foot.
-    $("#route-speed-row").classList.toggle("hidden", m !== "walk");
+    // Each mode starts at its usual Speed, within its own range.
+    const speed = $("#route-speed");
+    const range = SPEEDS[m];
+    Object.assign(speed, { min: range.min, max: range.max, step: range.step });
+    speed.value = String(range.default);
+    speed.dispatchEvent(new Event("input"));
+    // Each mode starts at its usual day: trains run 16 hours, walkers and
+    // riders go 8.
+    const hours = $("#route-hours");
+    hours.value = m === "train" ? "16" : "8";
+    hours.dispatchEvent(new Event("input"));
     for (const b of modeButtons) {
       const on = b.dataset.mode === m;
       b.classList.toggle("btn-neutral", on);
@@ -89,7 +99,11 @@ export function initDirections(map, { selectTab }) {
     }
   };
   for (const b of modeButtons) {
-    b.addEventListener("click", () => setMode(b.dataset.mode));
+    b.addEventListener("click", () => {
+      if (b.dataset.mode === mode) return;
+      setMode(b.dataset.mode);
+      recalculate();
+    });
   }
   setMode(mode);
 
@@ -101,7 +115,7 @@ export function initDirections(map, { selectTab }) {
   };
   speedInput.addEventListener("input", showSpeed);
   speedInput.addEventListener("change", () => {
-    if (!result.classList.contains("hidden")) form.requestSubmit();
+    recalculate();
   });
   showSpeed();
 
@@ -112,9 +126,9 @@ export function initDirections(map, { selectTab }) {
     hoursValue.textContent = `${n} hour${n === 1 ? "" : "s"}`;
   };
   hoursInput.addEventListener("input", showHours);
-  // A route on show is worked out again for the new length of day.
+  // A new length of day works the route out again.
   hoursInput.addEventListener("change", () => {
-    if (!result.classList.contains("hidden")) form.requestSubmit();
+    recalculate();
   });
   showHours();
 
@@ -125,6 +139,7 @@ export function initDirections(map, { selectTab }) {
 
   $("#route-swap").addEventListener("click", () => {
     [from.value, to.value] = [to.value, from.value];
+    recalculate();
   });
 
   const clear = () => {
@@ -210,9 +225,12 @@ export function initDirections(map, { selectTab }) {
       pager,
       list,
       h("p", { class: "text-xs text-base-content/60" },
-        `${route.mode === "walk" ? `Walking at ${route.walkSpeed / 10} mph`
-          : "Riding at 4 mph"}, ${route.travelHours} hours a day; ships sailing `
-        + "around the clock and trains running 16 hours a day. A day ends "
+        `${{ walk: `Walking at ${route.speed / 10} mph`,
+          horse: `Riding at ${route.speed / 10} mph`,
+          train: `Trains at up to ${route.speed / 10} mph, riding to stations `
+            + "at 4 mph" }[route.mode]}, `
+        + `${route.travelHours} hours a day; ships sail around the clock. `
+        + "A day ends "
         + "in a town reached near its end, at a settlement close by, or "
         + "else at a camp."),
     );
@@ -240,7 +258,7 @@ export function initDirections(map, { selectTab }) {
           h("span", { class: "font-semibold" }, dayRange(e)),
           ` · ${voyage ? e.meansLabel : MEANS_LABEL[e.means]} `
           + `${Math.round(e.miles)} mi · ${formatHours(e.hours)}`),
-        h("p", { class: "truncate" }, voyage
+        h("p", { class: voyage ? "break-words" : "truncate" }, voyage
           ? `${e.from} to ${e.to}${e.via.length
             ? ` via ${e.via.join(", ")}` : ""}`
           : describeStop(e.stop))));
@@ -251,7 +269,9 @@ export function initDirections(map, { selectTab }) {
     page = Math.min(page, pages - 1);
     const first = page * pageSize;
     const shown = entries.slice(first, first + pageSize);
-    list.className = `grid gap-1 ${columns === 2 ? "grid-cols-2" : ""}`;
+    // grid-cols-* tracks are minmax(0, 1fr), so a long row wraps inside the
+    // panel instead of pushing past it.
+    list.className = `grid gap-1 ${columns === 2 ? "grid-cols-2" : "grid-cols-1"}`;
     list.replaceChildren(...shown.map(row));
     if (pages === 1) {
       pager.replaceChildren(h("h3", { class: "text-sm font-semibold" },
@@ -287,7 +307,39 @@ export function initDirections(map, { selectTab }) {
   };
   window.addEventListener("resize", () => fitPages());
 
-  form.addEventListener("submit", async (e) => {
+  // Works out the route for what the form shows now. Only the latest
+  // request is shown, however the answers arrive.
+  let latest = 0;
+  async function calculate() {
+    const ticket = ++latest;
+    const submit = $("#route-submit");
+    submit.disabled = true;
+    try {
+      const params = new URLSearchParams({ from: from.value, to: to.value,
+        mode, avoidWater: $("#route-avoid-water").checked ? "1" : "0",
+        hours: hoursInput.value, speed: speedInput.value });
+      const route = await getJson(`/api/route?${params}`);
+      if (ticket !== latest) return;
+      log.debug("Route", route);
+      render(route);
+      draw(route);
+    } catch (err) {
+      if (ticket !== latest) return;
+      // A route for the old choices would mislead: take it away.
+      clear();
+      showError(err.message);
+    } finally {
+      if (ticket === latest) submit.disabled = false;
+    }
+  }
+
+  // Any change to the choices works the route out again, once there is a
+  // start and a different destination.
+  function recalculate() {
+    if (from.value && to.value && from.value !== to.value) calculate();
+  }
+
+  form.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!from.value || !to.value) {
       showError("Choose where to start and where to go.");
@@ -297,26 +349,17 @@ export function initDirections(map, { selectTab }) {
       showError("The start and the destination are the same place.");
       return;
     }
-    const submit = $("#route-submit");
-    submit.disabled = true;
-    try {
-      const params = new URLSearchParams({ from: from.value, to: to.value,
-        mode, avoidWater: $("#route-avoid-water").checked ? "1" : "0",
-        hours: hoursInput.value, speed: speedInput.value });
-      const route = await getJson(`/api/route?${params}`);
-      log.debug("Route", route);
-      render(route);
-      draw(route);
-    } catch (err) {
-      showError(err.message);
-    } finally {
-      submit.disabled = false;
-    }
+    calculate();
   });
+
+  from.onChange(recalculate);
+  to.onChange(recalculate);
+  $("#route-avoid-water").addEventListener("change", recalculate);
 
   // Called from city popups.
   return (cityId, end) => {
     selectTab("directions");
     (end === "from" ? from : to).value = cityId;
+    recalculate();
   };
 }

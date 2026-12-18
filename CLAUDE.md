@@ -77,14 +77,23 @@ order:
   The route's description names its stops along the way: the capitals and
   major cities it passes, and the places where the travel changes (for
   example "Via Augustana (take ship) and Absalom").
-  A "Walking Speed" slider, shown for walking, sets the walkers' Speed in
-  feet (10 to 60 in steps of 5, default 30).
-  A slider sets the hours of walking or riding per day (1 to 16, default 8),
-  and the directions are broken into days of that many hours. A day ends in
-  a town on the route reached near its end (within a quarter of the day, at
-  most 2 hours), at a settlement within 5 miles of where it ends, or else at
-  a camp, which is marked on the map. Ships and trains are single voyages.
+  A "Travel speed" slider sets the Speed in feet of what the mode mainly
+  travels by; choosing a mode sets its range and default: walking 10 to 60
+  in steps of 5 (default 30), horse 20 to 80 in steps of 5 (default 40),
+  train 100 to 600 in steps of 10 (default 300). The ranges are in
+  `src/shared/speeds.js`. Rides to stations and ships keep their own pace.
+  A slider sets the hours of travel per day (1 to 16). Choosing a mode sets
+  it: 16 for train, 8 for walking or horseback. In train mode it is how long
+  the trains run and the rides to stations last each day; ships always sail
+  around the clock. The directions are broken into days of that many
+  hours. A day ends in a town on the route reached near its end (within a
+  quarter of the day, at most 2 hours), at a settlement within 5 miles of
+  where it ends, or else at a camp, which is marked on the map. Ships and
+  trains are single voyages.
   The day-by-day list is paged so the panel never scrolls.
+  Once a start and a different destination are chosen, any change (mode,
+  cities, swap, avoid water, sliders) works the route out again by itself;
+  only the latest answer is shown, and a change with no route clears it.
 
 ## Implementation decisions
 
@@ -127,13 +136,15 @@ These were agreed while building the first version; see PLAN.md for detail.
   opened read-only at run time.
 
 * Travel times follow the PF2e travel speed table: a Speed of N feet is
-  N / 10 mph. Walkers have the Speed the user sets (default 30 feet, 3 mph)
-  and riders a riding horse's 40 feet (4 mph), 8 hours a day by default.
+  N / 10 mph. Walkers default to Speed 30 (3 mph) and riders to a riding
+  horse's 40 (4 mph), 8 hours a day by default; the user can change both.
   Off-road, difficult terrain (hills, forest, desert) halves speed and
   greater difficult terrain (mountains, swamp) cuts it to a third; roads
   take away half of the penalty. Ships sail at 4 mph around the clock.
-  Trains run at 30 mph for 16 hours a day on a rail network invented for
-  this map, and train journeys reach stations on horseback. Routes minimise
+  Trains run at 30 mph (Speed 300) for 16 hours a day by default on a rail
+  network invented for this map; they slow on harder ground (hills to 80%,
+  forest and desert 90%, swamp 70%, mountains 50%). Train journeys reach
+  stations on horseback at 4 mph. Routes minimise
   travel days with A*.
 
 * Map colours come from daisyUI theme variables through CSS classes on the

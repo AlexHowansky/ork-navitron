@@ -218,22 +218,53 @@ describe("day by day", () => {
   });
 });
 
-describe("walking Speed", () => {
-  const walk = async (speed) => (await (await get("/api/route?from=egorian"
-    + `&to=kerse&mode=walk&speed=${speed}`)).json());
+describe("travel speed", () => {
+  const trip = async (mode, speed) => (await (await get("/api/route?from=egorian"
+    + `&to=kerse&mode=${mode}${speed ? `&speed=${speed}` : ""}`)).json());
 
-  test("a faster Speed takes fewer days", async () => {
-    const slow = await walk(20);
-    const fast = await walk(40);
-    expect(slow.walkSpeed).toBe(20);
-    expect(fast.days).toBeLessThan(slow.days);
+  test("each mode has its own default Speed", async () => {
+    expect((await trip("walk")).speed).toBe(30);
+    expect((await trip("horse")).speed).toBe(40);
+    expect((await trip("train")).speed).toBe(300);
   });
 
-  test("Speeds off the table are refused", async () => {
-    for (const s of ["5", "65", "32", "x"]) {
-      const res = await get(`/api/route?from=egorian&to=kerse&mode=walk&speed=${s}`);
-      expect(res.status).toBe(400);
-      expect((await res.json()).error).toMatch(/Speed from 10 to 60 feet/);
+  test("a faster Speed takes fewer days in every mode", async () => {
+    for (const [mode, slow, fast] of [["walk", 20, 40], ["horse", 30, 60],
+      ["train", 150, 600]]) {
+      const a = await trip(mode, slow);
+      const b = await trip(mode, fast);
+      expect(a.speed).toBe(slow);
+      expect(b.days).toBeLessThan(a.days);
     }
+  });
+
+  test("Speeds outside a mode's range are refused", async () => {
+    const cases = [["walk", "65", /Speed from 10 to 60 feet/],
+      ["walk", "32", /in steps of 5/], ["horse", "10", /from 20 to 80/],
+      ["train", "90", /from 100 to 600/], ["train", "305", /steps of 10/],
+      ["walk", "x", /Speed from/]];
+    for (const [mode, s, message] of cases) {
+      const res = await get(`/api/route?from=egorian&to=kerse&mode=${mode}&speed=${s}`);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(message);
+    }
+  });
+});
+
+describe("hours per mode", () => {
+  const train = async (hours) => (await (await get("/api/route?from=westcrown"
+    + `&to=oppara&mode=train${hours ? `&hours=${hours}` : ""}`)).json());
+
+  test("trains run 16 hours a day unless told otherwise", async () => {
+    expect((await train()).travelHours).toBe(16);
+    const walk = await (await get("/api/route?from=egorian&to=kerse&mode=walk"))
+      .json();
+    expect(walk.travelHours).toBe(8);
+  });
+
+  test("fewer hours a day make a train journey take more days", async () => {
+    const full = await train(16);
+    const half = await train(8);
+    expect(half.days).toBeGreaterThan(full.days);
   });
 });

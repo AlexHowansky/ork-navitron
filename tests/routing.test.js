@@ -10,9 +10,16 @@ describe("travel model", () => {
     // Speed 25 feet: 2.5 mph, 20 miles a day.
     expect(legTime("walk", "trail", { plains: 20 }, 8, 25).hours)
       .toBeCloseTo(8);
-    // Speed only changes walking; a horse keeps its own pace.
-    expect(legTime("horse", "trail", { plains: 32 }, 8, 10).hours)
+    // A horse's Speed sets its pace: 40 feet is 4 mph, 60 feet is 6 mph.
+    expect(legTime("horse", "trail", { plains: 32 }).hours).toBeCloseTo(8);
+    expect(legTime("horse", "trail", { plains: 48 }, 8, 60).hours)
       .toBeCloseTo(8);
+    // A train's Speed of 300 is 30 mph; riding to a station keeps 4 mph
+    // whatever the train's Speed.
+    expect(legTime("train", "rail", { plains: 300 }, 16, 300).hours)
+      .toBeCloseTo(10);
+    expect(legTime("train", "road", { plains: 4 }, 16, 600).hours)
+      .toBeCloseTo(1);
     expect(t.days).toBeCloseTo(1);
   });
 

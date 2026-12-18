@@ -6,7 +6,8 @@ import { join, normalize, relative, sep } from "node:path";
 import { LAYERS } from "./db.js";
 import { log } from "./log.js";
 import { findRoute, RouteError } from "./routing.js";
-import { MODES, TRAVEL_HOURS, WALK_SPEED } from "./travel.js";
+import { SPEEDS, validSpeed } from "../shared/speeds.js";
+import { MODES, TRAVEL_HOURS } from "./travel.js";
 
 export const SECURITY_HEADERS = {
   "Content-Security-Policy": [
@@ -170,24 +171,23 @@ export function createApp({ db, graph, distDir, underlay, underlayDir,
         throw new HttpError(400, "The water travel choice wasn't "
           + "understood. Reload the page and try again.");
       }
-      const hoursText = url.searchParams.get("hours")
-        ?? String(TRAVEL_HOURS.default);
-      const travelHours = Number(hoursText);
-      if (!/^\d{1,2}$/.test(hoursText) || travelHours < TRAVEL_HOURS.min
-        || travelHours > TRAVEL_HOURS.max) {
+      const hoursText = url.searchParams.get("hours");
+      const travelHours = hoursText === null ? undefined : Number(hoursText);
+      if (hoursText !== null && (!/^\d{1,2}$/.test(hoursText)
+        || travelHours < TRAVEL_HOURS.min || travelHours > TRAVEL_HOURS.max)) {
         throw new HttpError(400, `Choose between ${TRAVEL_HOURS.min} and `
           + `${TRAVEL_HOURS.max} hours of travel a day.`);
       }
-      const speedText = url.searchParams.get("speed")
-        ?? String(WALK_SPEED.default);
-      const walkSpeed = Number(speedText);
-      if (!/^\d{1,2}$/.test(speedText) || walkSpeed < WALK_SPEED.min
-        || walkSpeed > WALK_SPEED.max || walkSpeed % WALK_SPEED.step) {
-        throw new HttpError(400, `Choose a Speed from ${WALK_SPEED.min} to `
-          + `${WALK_SPEED.max} feet, in steps of ${WALK_SPEED.step}.`);
+      const speedText = url.searchParams.get("speed");
+      const speed = speedText === null ? undefined : Number(speedText);
+      if (speedText !== null && (!/^\d{1,3}$/.test(speedText)
+        || !validSpeed(mode, speed))) {
+        const s = SPEEDS[mode];
+        throw new HttpError(400, `Choose a Speed from ${s.min} to ${s.max} `
+          + `feet, in steps of ${s.step}.`);
       }
       return json(findRoute(graph, from, to, mode,
-        { avoidWater: avoid === "1", travelHours, walkSpeed }));
+        { avoidWater: avoid === "1", travelHours, speed }));
     }
 
     if (path === "/api/underlay" && method === "GET") {

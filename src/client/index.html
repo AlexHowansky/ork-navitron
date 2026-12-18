@@ -112,15 +112,15 @@
 
           <div id="route-speed-row" class="flex flex-col gap-1">
             <label for="route-speed" class="flex justify-between text-sm">
-              <span>Walking Speed</span>
-              <output id="route-speed-value" for="route-speed" class="font-semibold">30 feet (3 mph)</output>
+              <span>Travel speed</span>
+              <output id="route-speed-value" for="route-speed" class="font-semibold">40 feet (4 mph)</output>
             </label>
-            <input id="route-speed" type="range" min="10" max="60" step="5" value="30" class="range range-sm w-full" aria-describedby="route-speed-value">
+            <input id="route-speed" type="range" min="20" max="80" step="5" value="40" class="range range-sm w-full" aria-describedby="route-speed-value">
           </div>
 
           <div class="flex flex-col gap-1">
             <label for="route-hours" class="flex justify-between text-sm">
-              <span>Walking or riding each day</span>
+              <span>Travelling each day</span>
               <output id="route-hours-value" for="route-hours" class="font-semibold">8 hours</output>
             </label>
             <input id="route-hours" type="range" min="1" max="16" step="1" value="8" class="range range-sm w-full" aria-describedby="route-hours-value">
@@ -227,7 +227,7 @@
       <h2 id="about-title" class="pr-8 text-xl font-bold">About Navitron</h2>
       <div class="space-y-3 py-3 text-sm">
         <p>Navitron is an unofficial fan map of the Inner Sea region of Golarion. Coastlines, borders and distances are approximations traced from fan-made reference maps, and the railways are an invention of this map.</p>
-        <p>Travel times follow the Pathfinder travel speed table: a Speed of 30 feet walks 3 mph and a riding horse makes 4 mph, for 8 hours a day unless you choose otherwise. Difficult terrain halves speed off-road and greater difficult terrain cuts it to a third. Roads take away half of that penalty.</p>
+        <p>Travel times follow the Pathfinder travel speed table: a Speed of N feet travels N / 10 mph. Walkers start at Speed 30 (3 mph), a riding horse at 40 (4 mph) and trains at 300 (30 mph); the "Travel speed" and "Travelling each day" sliders change these. Difficult terrain halves speed off-road and greater difficult terrain cuts it to a third. Roads take away half of that penalty.</p>
         <p class="text-base-content/70">This website uses trademarks and/or copyrights owned by Paizo Inc., used under Paizo's Community Use Policy. We are expressly prohibited from charging you to use or access this content. This website is not published, endorsed, or specifically approved by Paizo.</p>
       </div>
     </div>
