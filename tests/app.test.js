@@ -1,0 +1,132 @@
+// Runs the request handler against a freshly seeded database.
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createApp, ftsQuery } from "../src/server/app.js";
+import { openDatabase } from "../src/server/db.js";
+import { buildGraph } from "../src/server/routing.js";
+import { seed } from "../src/server/seed.js";
+
+let dir;
+let db;
+let app;
+
+const get = (path, init) =>
+  app.handle(new Request(`http://test${path}`, init));
+
+beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), "golarion-test-"));
+  const dbPath = join(dir, "test.sqlite");
+  await seed(dbPath);
+  writeFileSync(join(dir, "index.html"), "<!DOCTYPE html><title>t</title>");
+  db = openDatabase(dbPath);
+  app = createApp({
+    db, graph: buildGraph(db.nodes(), db.edges()), distDir: dir,
+    underlay: null, underlayDir: null,
+  });
+});
+
+afterAll(() => {
+  db?.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe("security headers", () => {
+  test("pages and API responses carry them", async () => {
+    for (const path of ["/", "/api/cities", "/api/nope"]) {
+      const res = await get(path);
+      const csp = res.headers.get("content-security-policy");
+      expect(csp).toContain("default-src 'self'");
+      expect(csp).toContain("frame-ancestors 'none'");
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(res.headers.get("x-frame-options")).toBe("DENY");
+    }
+  });
+});
+
+describe("layers", () => {
+  test("known layers return GeoJSON", async () => {
+    const res = await get("/api/layers/nations");
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.type).toBe("FeatureCollection");
+    expect(body.features.length).toBeGreaterThan(30);
+  });
+
+  test("unknown layers are refused", async () => {
+    const res = await get("/api/layers/..%2Fsecrets");
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toMatch(/doesn't exist/);
+  });
+});
+
+describe("search", () => {
+  test("finds places by prefix", async () => {
+    const body = await (await get("/api/search?q=magni")).json();
+    expect(body.results[0].name).toBe("Magnimar");
+  });
+
+  test("strips FTS syntax from queries", () => {
+    expect(ftsQuery('abs" OR name:*')).toBe('"abs"* "OR"* "name"*');
+    expect(ftsQuery("***")).toBe("");
+  });
+
+  test("hostile and empty queries are harmless", async () => {
+    for (const q of ['"', "NEAR(", "a' OR 1=1 --", ""]) {
+      const res = await get(`/api/search?q=${encodeURIComponent(q)}`);
+      expect(res.status).toBe(200);
+    }
+  });
+
+  test("overlong queries are refused", async () => {
+    const res = await get(`/api/search?q=${"a".repeat(81)}`);
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("routes", () => {
+  test("a train is faster than a horse, and a horse than walking", async () => {
+    const days = {};
+    for (const mode of ["walk", "horse", "train"]) {
+      const res = await get(`/api/route?from=westcrown&to=oppara&mode=${mode}`);
+      expect(res.status).toBe(200);
+      days[mode] = (await res.json()).days;
+    }
+    expect(days.train).toBeLessThan(days.horse);
+    expect(days.horse).toBeLessThan(days.walk);
+  });
+
+  test("every pair of cities is connected", async () => {
+    const { cities } = await (await get("/api/cities")).json();
+    for (const c of cities) {
+      const res = await get(`/api/route?from=absalom&to=${c.id}&mode=walk`);
+      if (c.id === "absalom") continue;
+      expect(res.status).toBe(200);
+    }
+  });
+
+  test("bad input gets a friendly 4xx", async () => {
+    const cases = [
+      ["/api/route?from=absalom&to=oppara&mode=fly", 400, /walking/],
+      ["/api/route?from=absalom&to=nowhere&mode=walk", 404, /don't know/],
+      ["/api/route?from=<script>&to=oppara&mode=walk", 400, /Choose/],
+      ["/api/route?from=absalom&to=absalom&mode=walk", 400, /same place/],
+    ];
+    for (const [path, status, message] of cases) {
+      const res = await get(path);
+      expect(res.status).toBe(status);
+      expect((await res.json()).error).toMatch(message);
+    }
+  });
+});
+
+describe("client logs", () => {
+  test("accepts small reports and refuses large ones", async () => {
+    const post = (body) => get("/api/log", { method: "POST", body });
+    expect((await post(JSON.stringify({ message: "x" }))).status).toBe(204);
+    expect((await post("x".repeat(5000))).status).toBe(413);
+    expect((await post("{not json")).status).toBe(400);
+  });
+});

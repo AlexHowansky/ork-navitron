@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Golarion Map</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body class="h-dvh w-dvw overflow-hidden">
+  <div id="map" class="absolute inset-0" tabindex="0"
+       aria-label="Map of the Inner Sea region of Golarion. Use the arrow keys to pan and plus or minus to zoom."></div>
+
+  <!-- Search and directions -->
+  <aside id="panel"
+         class="card absolute left-3 top-3 z-[1000] w-[24rem] max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-1.5rem)] bg-base-100 shadow-xl"
+         aria-label="Search and directions">
+    <div class="card-body gap-3 p-4">
+      <div class="flex items-center justify-between gap-2">
+        <h1 class="card-title text-xl">
+          <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
+          Golarion Map
+        </h1>
+        <button id="about-open" type="button" class="btn btn-sm btn-ghost btn-circle"
+                aria-label="About this map" title="About this map">
+          <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Panel">
+        <button role="tab" type="button" class="tab tab-active flex-1 gap-2" data-tab="search"
+                id="tab-search" aria-controls="pane-search" aria-selected="true">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Search
+        </button>
+        <button role="tab" type="button" class="tab flex-1 gap-2" data-tab="directions"
+                id="tab-directions" aria-controls="pane-directions" aria-selected="false" tabindex="-1">
+          <i class="fa-solid fa-route" aria-hidden="true"></i> Directions
+        </button>
+      </div>
+
+      <section id="pane-search" role="tabpanel" aria-labelledby="tab-search" class="flex flex-col gap-2">
+        <label class="input w-full">
+          <i class="fa-solid fa-magnifying-glass opacity-60" aria-hidden="true"></i>
+          <input id="search-input" type="search" class="grow" maxlength="80" autocomplete="off"
+                 placeholder="Nations, cities, seas, mountains…" aria-label="Search for a place"
+                 role="combobox" aria-controls="search-results" aria-expanded="false"
+                 aria-autocomplete="list">
+        </label>
+        <ul id="search-results" class="menu w-full p-0" role="listbox" aria-label="Search results"></ul>
+        <p id="search-status" class="text-xs text-base-content/60" aria-live="polite"></p>
+      </section>
+
+      <section id="pane-directions" role="tabpanel" aria-labelledby="tab-directions" class="hidden flex flex-col gap-3">
+        <form id="directions-form" class="flex flex-col gap-3">
+          <div class="flex items-end gap-2">
+            <div class="flex flex-1 flex-col gap-2">
+              <label class="select w-full">
+                <span class="label w-10">From</span>
+                <select id="route-from" required aria-label="Start city">
+                  <option value="">Choose a city</option>
+                </select>
+              </label>
+              <label class="select w-full">
+                <span class="label w-10">To</span>
+                <select id="route-to" required aria-label="Destination city">
+                  <option value="">Choose a city</option>
+                </select>
+              </label>
+            </div>
+            <button id="route-swap" type="button" class="btn btn-ghost btn-square mb-5"
+                    aria-label="Swap start and destination" title="Swap start and destination">
+              <i class="fa-solid fa-arrow-right-arrow-left rotate-90" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <div class="join w-full" role="group" aria-label="Travel mode">
+            <button type="button" class="btn join-item flex-1" data-mode="walk" aria-pressed="false">
+              <i class="fa-solid fa-person-walking" aria-hidden="true"></i> Walk
+            </button>
+            <button type="button" class="btn join-item flex-1" data-mode="horse" aria-pressed="false">
+              <i class="fa-solid fa-horse" aria-hidden="true"></i> Horse
+            </button>
+            <button type="button" class="btn join-item flex-1" data-mode="train" aria-pressed="false">
+              <i class="fa-solid fa-train" aria-hidden="true"></i> Train
+            </button>
+          </div>
+
+          <button id="route-submit" type="submit" class="btn btn-primary">
+            <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i> Get directions
+          </button>
+        </form>
+        <div id="route-result" class="hidden flex flex-col gap-3" aria-live="polite"></div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Layers and theme -->
+  <div class="card absolute right-3 top-3 z-[1000] bg-base-100 shadow-xl">
+    <div class="card-body gap-2 p-3">
+      <fieldset class="fieldset p-0">
+        <legend class="fieldset-legend pt-0">
+          <i class="fa-solid fa-layer-group" aria-hidden="true"></i> Layers
+        </legend>
+        <label class="label justify-between gap-6 text-base-content">
+          Political <input id="layer-political" type="checkbox" class="toggle toggle-sm" checked>
+        </label>
+        <label class="label justify-between gap-6 text-base-content">
+          Geographic <input id="layer-geographic" type="checkbox" class="toggle toggle-sm" checked>
+        </label>
+        <label class="label justify-between gap-6 text-base-content">
+          Roads and rail <input id="layer-routes" type="checkbox" class="toggle toggle-sm" checked>
+        </label>
+        <label id="layer-underlay-row" class="label hidden justify-between gap-6 text-base-content">
+          Reference image <input id="layer-underlay" type="checkbox" class="toggle toggle-sm">
+        </label>
+      </fieldset>
+      <div class="join" role="group" aria-label="Colour theme">
+        <button type="button" class="btn btn-sm join-item" data-theme-choice="light"
+                aria-label="Light theme" title="Light theme">
+          <i class="fa-solid fa-sun" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="btn btn-sm join-item" data-theme-choice="dark"
+                aria-label="Dark theme" title="Dark theme">
+          <i class="fa-solid fa-moon" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="btn btn-sm join-item" data-theme-choice="system"
+                aria-label="Follow system theme" title="Follow system theme">
+          <i class="fa-solid fa-desktop" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zoom -->
+  <div class="join join-vertical absolute bottom-6 right-3 z-[1000] shadow-xl" role="group" aria-label="Zoom">
+    <button id="zoom-in" type="button" class="btn join-item btn-square bg-base-100" aria-label="Zoom in" title="Zoom in">
+      <i class="fa-solid fa-plus" aria-hidden="true"></i>
+    </button>
+    <button id="zoom-out" type="button" class="btn join-item btn-square bg-base-100" aria-label="Zoom out" title="Zoom out">
+      <i class="fa-solid fa-minus" aria-hidden="true"></i>
+    </button>
+    <button id="zoom-fit" type="button" class="btn join-item btn-square bg-base-100"
+            aria-label="Show the whole region" title="Show the whole region">
+      <i class="fa-solid fa-expand" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <!-- Scale and coordinates -->
+  <div class="absolute bottom-3 left-3 z-[1000] flex items-end gap-3 rounded-box bg-base-100/85 px-3 py-1.5 text-xs shadow">
+    <div class="flex flex-col items-start" aria-live="off">
+      <span id="scale-label">100 mi</span>
+      <span id="scale-bar" class="block h-1.5 border-x-2 border-b-2 border-base-content" aria-hidden="true"></span>
+    </div>
+    <span id="coords" class="empty:hidden min-w-36 tabular-nums text-base-content/70"></span>
+  </div>
+
+  <div id="toasts" class="toast toast-top toast-center z-[2000]"></div>
+
+  <!-- Confirmation dialog: the app's own, never window.confirm -->
+  <dialog id="confirm-dialog" class="modal" aria-labelledby="confirm-title">
+    <div class="modal-box w-auto max-w-md">
+      <form method="dialog">
+        <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" aria-label="Close" title="Close">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </form>
+      <h2 id="confirm-title" class="pr-8 text-xl font-bold"></h2>
+      <p id="confirm-message" class="py-4"></p>
+      <div class="modal-action mt-2">
+        <form method="dialog"><button id="confirm-cancel" class="btn">Cancel</button></form>
+        <button id="confirm-action" type="button" class="btn btn-error">
+          <i class="fa-solid fa-trash-can" aria-hidden="true"></i> <span>Confirm</span>
+        </button>
+      </div>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button tabindex="-1">Close</button></form>
+  </dialog>
+
+  <dialog id="about-dialog" class="modal" aria-labelledby="about-title">
+    <div class="modal-box w-auto max-w-lg">
+      <form method="dialog">
+        <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" aria-label="Close" title="Close">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </form>
+      <h2 id="about-title" class="pr-8 text-xl font-bold">About this map</h2>
+      <div class="space-y-3 py-3 text-sm">
+        <p>An unofficial fan map of the Inner Sea region of Golarion. Coastlines, borders and distances are hand-drawn approximations, and the railways are an invention of this map.</p>
+        <p>Travel times follow the Pathfinder travel speed table: walking 2.5 mph and riding 4 mph for 8 hours a day. Difficult terrain halves speed off-road and greater difficult terrain cuts it to a third. Roads take away half of that penalty.</p>
+        <p class="text-base-content/70">This website uses trademarks and/or copyrights owned by Paizo Inc., used under Paizo's Community Use Policy. We are expressly prohibited from charging you to use or access this content. This website is not published, endorsed, or specifically approved by Paizo.</p>
+      </div>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button tabindex="-1">Close</button></form>
+  </dialog>
+</body>
+</html>

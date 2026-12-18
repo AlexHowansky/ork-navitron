@@ -1,0 +1,23 @@
+{
+  "name": "golarion-map",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot src/server/index.js",
+    "start": "NODE_ENV=production bun src/server/index.js",
+    "seed": "bun src/server/seed.js",
+    "test": "LOG_LEVEL=error bun test"
+  },
+  "dependencies": {
+    "@fortawesome/fontawesome-free": "^7",
+    "bun-plugin-tailwind": "^0.1.2",
+    "daisyui": "^5.8.3",
+    "leaflet": "^1.9",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "d3-delaunay": "^6.0.6",
+    "polygon-clipping": "^0.15.7"
+  }
+}

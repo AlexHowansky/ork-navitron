@@ -1,0 +1,95 @@
+import { describe, expect, test } from "bun:test";
+import { buildGraph, findRoute, RouteError } from "../src/server/routing.js";
+import { bestMilesPerDay, legTime, meansFor } from "../src/server/travel.js";
+
+describe("travel model", () => {
+  test("walking on open land matches the PF2e table", () => {
+    const t = legTime("walk", "trail", { plains: 20 });
+    expect(t.hours).toBeCloseTo(8);
+    expect(t.days).toBeCloseTo(1);
+  });
+
+  test("a horse covers 32 miles a day on open land", () => {
+    expect(legTime("horse", "trail", { plains: 32 }).days).toBeCloseTo(1);
+  });
+
+  test("difficult terrain halves speed off-road", () => {
+    const flat = legTime("walk", "trail", { plains: 10 }).hours;
+    expect(legTime("walk", "trail", { forest: 10 }).hours).toBeCloseTo(flat * 2);
+    expect(legTime("walk", "trail", { mountains: 10 }).hours)
+      .toBeCloseTo(flat * 3);
+  });
+
+  test("roads take away half of the terrain penalty", () => {
+    const flat = legTime("horse", "road", { plains: 10 }).hours;
+    expect(legTime("horse", "road", { forest: 10 }).hours)
+      .toBeCloseTo(flat / 0.75);
+  });
+
+  test("ships sail around the clock", () => {
+    const t = legTime("walk", "ferry", { sea: 96 });
+    expect(t.means).toBe("ship");
+    expect(t.days).toBeCloseTo(1);
+  });
+
+  test("only train mode can use rail", () => {
+    expect(meansFor("walk", "rail")).toBeNull();
+    expect(meansFor("horse", "rail")).toBeNull();
+    expect(meansFor("train", "rail")).toBe("train");
+    expect(meansFor("train", "road")).toBe("horse");
+    expect(legTime("train", "rail", { plains: 480 }).days).toBeCloseTo(1);
+  });
+
+  test("the heuristic speed is the fastest available", () => {
+    expect(bestMilesPerDay("walk")).toBe(96);
+    expect(bestMilesPerDay("train")).toBe(480);
+  });
+});
+
+describe("route search", () => {
+  // A ── B ── C by road, with a rail line straight from A to C and a slow
+  // mountain trail A ── C.
+  const nodes = [
+    { id: "a", name: "Alpha", x: 0, y: 0 },
+    { id: "b", name: "Beta", x: 100, y: 0 },
+    { id: "c", name: "Gamma", x: 200, y: 0 },
+    { id: "d", name: "Delta", x: 500, y: 500 },
+  ];
+  const edge = (a, b, kind, terrain, miles) => ({
+    a, b, kind, terrain, miles,
+    geometry: [[nodes.find((n) => n.id === a).x, 0],
+      [nodes.find((n) => n.id === b).x, 0]],
+  });
+  const graph = buildGraph(nodes, [
+    edge("a", "b", "road", { plains: 100 }, 100),
+    edge("b", "c", "road", { plains: 100 }, 100),
+    edge("a", "c", "trail", { mountains: 180 }, 180),
+    edge("a", "c", "rail", { plains: 200 }, 200),
+  ]);
+
+  test("walking prefers the longer road to the mountain trail", () => {
+    const r = findRoute(graph, "a", "c", "walk");
+    expect(r.miles).toBe(200);
+    expect(r.steps).toHaveLength(1);
+    expect(r.steps[0].via).toEqual(["Beta"]);
+    expect(r.days).toBeCloseTo(10);
+  });
+
+  test("train mode takes the railway", () => {
+    const r = findRoute(graph, "a", "c", "train");
+    expect(r.steps[0].means).toBe("train");
+    expect(r.hours).toBeCloseTo(200 / 30, 1);
+  });
+
+  test("routes run in reverse along the same ways", () => {
+    const r = findRoute(graph, "c", "a", "horse");
+    expect(r.legs[0].geometry[0]).toEqual([200, 0]);
+  });
+
+  test("unreachable, unknown and identical places give friendly errors", () => {
+    expect(() => findRoute(graph, "a", "d", "walk")).toThrow(RouteError);
+    expect(() => findRoute(graph, "a", "zz", "walk")).toThrow(/don't know/);
+    expect(() => findRoute(graph, "a", "a", "walk")).toThrow(/same place/);
+    expect(() => findRoute(graph, "a", "c", "fly")).toThrow(/walking/);
+  });
+});

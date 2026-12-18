@@ -1,0 +1,158 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+@import "@fortawesome/fontawesome-free/css/fontawesome.min.css";
+@import "@fortawesome/fontawesome-free/css/solid.min.css";
+@source "./";
+@plugin "daisyui" {
+  themes: light --default, dark --prefersdark;
+}
+
+/* Map colours come from the daisyUI theme, so they follow light/dark mode
+   without any script restyling the vector layers. */
+
+#map {
+  background: color-mix(in oklab, var(--color-info) 30%, var(--color-base-100));
+  font-family: inherit;
+}
+#map:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: -3px;
+}
+
+.map-land {
+  fill: var(--color-base-200);
+  fill-opacity: 1;
+  stroke: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+  stroke-width: 1.2;
+}
+.map-sea { fill: transparent; stroke: none; }
+.map-lake {
+  fill: color-mix(in oklab, var(--color-info) 30%, var(--color-base-100));
+  fill-opacity: 1;
+  stroke: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+  stroke-width: 1;
+}
+
+.map-nation {
+  fill-opacity: 0.16;
+  stroke: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+  stroke-width: 1.2;
+  stroke-dasharray: 5 3;
+}
+.map-nation:hover { fill-opacity: 0.3; }
+.nation-wild { fill: var(--color-base-content); fill-opacity: 0.04; }
+.nation-wild:hover { fill-opacity: 0.08; }
+.nation-c0 { fill: var(--color-primary); }
+.nation-c1 { fill: var(--color-secondary); }
+.nation-c2 { fill: var(--color-accent); }
+.nation-c3 { fill: var(--color-warning); }
+.nation-c4 { fill: var(--color-success); }
+.nation-c5 { fill: var(--color-error); }
+
+.map-terrain { stroke: none; fill-opacity: 0.35; }
+.terrain-mountains {
+  fill: color-mix(in oklab, var(--color-neutral) 80%, var(--color-warning));
+}
+.terrain-hills { fill: color-mix(in oklab, var(--color-neutral) 40%, var(--color-warning)); fill-opacity: 0.3; }
+.terrain-forest { fill: var(--color-success); }
+.terrain-desert { fill: var(--color-warning); fill-opacity: 0.35; }
+.terrain-swamp {
+  fill: color-mix(in oklab, var(--color-success) 50%, var(--color-info));
+}
+
+.map-river {
+  fill: none;
+  stroke: color-mix(in oklab, var(--color-info) 80%, var(--color-base-content));
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.map-road {
+  fill: none;
+  stroke: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+  stroke-width: 1.6;
+}
+.map-trail { fill: none; stroke: color-mix(in oklab, var(--color-base-content) 50%, transparent); stroke-width: 1.4; stroke-dasharray: 3 4; }
+.map-ferry { fill: none; stroke: color-mix(in oklab, var(--color-info) 70%, var(--color-base-content)); stroke-width: 1.4; stroke-dasharray: 2 6; }
+.map-rail {
+  fill: none;
+  stroke: var(--color-base-content);
+  stroke-width: 2.4;
+  stroke-dasharray: 10 3;
+}
+
+.map-route {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 6;
+  stroke-opacity: 0.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.map-route-ship { stroke-dasharray: 2 10; }
+.map-route-train { stroke-dasharray: 14 6; }
+
+.map-city {
+  fill: var(--color-base-100);
+  fill-opacity: 1;
+  stroke: var(--color-base-content);
+  stroke-width: 2;
+}
+.map-city-capital { fill: var(--color-base-content); stroke: var(--color-base-100); }
+.map-route-end { fill: var(--color-primary); stroke: var(--color-primary-content); }
+
+/* Labels: Leaflet divIcons whose text is centred on the anchor point. */
+.map-label { pointer-events: none; }
+.map-label > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  color: var(--color-base-content);
+  text-shadow:
+    0 0 3px var(--color-base-100), 0 0 3px var(--color-base-100),
+    0 0 6px var(--color-base-100);
+}
+.label-nation > span {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.label-city > span { font-size: 0.78rem; transform: translate(8px, -50%); }
+.label-capital > span { font-weight: 700; font-size: 0.85rem; }
+.label-sea > span {
+  font-style: italic;
+  font-size: 0.95rem;
+  letter-spacing: 0.25em;
+  color: color-mix(in oklab, var(--color-info) 60%, var(--color-base-content));
+}
+.label-lake > span {
+  font-style: italic;
+  font-size: 0.75rem;
+  color: color-mix(in oklab, var(--color-info) 60%, var(--color-base-content));
+}
+.label-terrain > span { font-style: italic; font-size: 0.72rem; opacity: 0.8; }
+
+/* Show detail only once there is room for it. */
+#map[data-zoom-band="far"] .label-town,
+#map[data-zoom-band="far"] .label-major,
+#map[data-zoom-band="far"] .label-terrain,
+#map[data-zoom-band="far"] .label-lake,
+#map[data-zoom-band="far"] .label-capital,
+#map[data-zoom-band="far"] .label-minor { display: none; }
+#map[data-zoom-band="mid"] .label-town,
+#map[data-zoom-band="mid"] .label-terrain { display: none; }
+#map[data-zoom-band="near"] .label-nation > span { opacity: 0.45; }
+
+/* Leaflet popups drawn in the theme's colours. */
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+}
+.leaflet-popup-content-wrapper { border-radius: var(--radius-box); }
+.leaflet-popup-content { margin: 0.9rem 1rem; font-size: 0.875rem; line-height: 1.4; }
+.leaflet-container a.leaflet-popup-close-button { color: var(--color-base-content); }

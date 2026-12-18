@@ -1,0 +1,183 @@
+// Map layers: base (sea, land, lakes), political, geographic, roads and rail,
+// and the optional raster underlay. Also keeps an index of features so that
+// search results can fly to them and open their popups.
+
+import L from "leaflet";
+import { getJson } from "./api.js";
+import { $, h, icon } from "./dom.js";
+import { log } from "./log.js";
+import { boundsOf, coordsToLatLng, toLatLng } from "./map.js";
+
+const TERRAIN_NOTES = {
+  mountains: "Mountains: greater difficult terrain, a third of normal speed "
+    + "off-road.",
+  hills: "Hills: difficult terrain, half speed off-road.",
+  forest: "Forest: difficult terrain, half speed off-road.",
+  desert: "Desert: difficult terrain, half speed off-road.",
+  swamp: "Swamp: greater difficult terrain, a third of normal speed "
+    + "off-road.",
+};
+const RANK_LABEL = { capital: "Capital city", major: "Major city",
+  town: "Town" };
+const WAY_LABEL = { road: "Road", trail: "Trail", ferry: "Sea crossing",
+  rail: "Railway" };
+
+function label(text, at, kind) {
+  return L.marker(toLatLng(at), {
+    pane: "labels",
+    interactive: false,
+    keyboard: false,
+    icon: L.divIcon({
+      className: `map-label ${kind}`,
+      html: h("span", {}, text),
+      iconSize: [0, 0],
+    }),
+  });
+}
+
+function popupBody(title, subtitle, ...rest) {
+  return h("div", { class: "space-y-1 min-w-48" },
+    h("h3", { class: "font-bold text-base" }, title),
+    subtitle ? h("p", { class: "text-base-content/70" }, subtitle) : null,
+    ...rest);
+}
+
+export async function loadLayers(map, { onCityAction }) {
+  const names = ["seas", "land", "lakes", "nations", "cities", "terrain",
+    "rivers", "roads", "rail"];
+  const data = Object.fromEntries(await Promise.all(
+    names.map(async (n) => [n, await getJson(`/api/layers/${n}`)]),
+  ));
+  const index = new Map();
+
+  const geo = (collection, pane, style, popup) =>
+    L.geoJSON(collection, {
+      pane,
+      coordsToLatLng,
+      style,
+      onEachFeature: (feature, layer) => {
+        if (popup) layer.bindPopup(() => popup(feature), { maxWidth: 320 });
+        index.set(feature.properties.id, { feature, layer });
+      },
+    });
+
+  const base = L.layerGroup([
+    geo(data.seas, "seas", () => ({ className: "map-sea" }),
+      (f) => popupBody(f.properties.name, "Sea")),
+    geo(data.land, "land", () => ({ className: "map-land" })),
+    geo(data.lakes, "water", () => ({ className: "map-lake" }),
+      (f) => popupBody(f.properties.name, "Lake")),
+  ]).addTo(map);
+
+  const political = L.layerGroup([
+    geo(data.nations, "nations", (f) => ({
+      className: `map-nation ${f.properties.colour === null
+        ? "nation-wild" : `nation-c${f.properties.colour}`}`,
+    }), (f) => popupBody(f.properties.name, f.properties.government,
+      h("p", {}, f.properties.blurb))),
+    L.geoJSON(data.cities, {
+      pane: "cities",
+      coordsToLatLng,
+      pointToLayer: (f, latlng) => L.circleMarker(latlng, {
+        pane: "cities",
+        radius: f.properties.kind === "capital" ? 5 : 4,
+        className: `map-city map-city-${f.properties.kind}`,
+      }),
+      onEachFeature: (feature, layer) => {
+        const p = feature.properties;
+        layer.bindPopup(() => popupBody(p.name,
+          [RANK_LABEL[p.kind], p.nation].filter(Boolean).join(", "),
+          h("div", { class: "flex gap-2 pt-2" },
+            h("button", {
+              class: "btn btn-xs",
+              onclick: () => { map.closePopup(); onCityAction(p.city, "from"); },
+            }, icon("location-dot"), "Directions from here"),
+            h("button", {
+              class: "btn btn-xs",
+              onclick: () => { map.closePopup(); onCityAction(p.city, "to"); },
+            }, icon("flag-checkered"), "Directions to here"))));
+        index.set(p.id, { feature, layer });
+      },
+    }),
+    ...data.nations.features.map((f) =>
+      label(f.properties.name, f.properties.label,
+        `label-nation ${f.properties.minor ? "label-minor" : ""}`)),
+    ...data.cities.features.map((f) =>
+      label(f.properties.name, f.properties.label,
+        `label-city label-${f.properties.kind}`)),
+  ]).addTo(map);
+
+  const geographic = L.layerGroup([
+    geo(data.terrain, "terrain", (f) => ({
+      className: `map-terrain terrain-${f.properties.kind}`,
+    }), (f) => popupBody(f.properties.name, null,
+      h("p", {}, TERRAIN_NOTES[f.properties.kind] ?? ""))),
+    geo(data.rivers, "water", () => ({ className: "map-river" }),
+      (f) => popupBody(f.properties.name, "River")),
+    ...data.terrain.features.map((f) =>
+      label(f.properties.name, f.properties.label, "label-terrain")),
+    ...data.seas.features.map((f) =>
+      label(f.properties.name, f.properties.label, "label-sea")),
+    ...data.lakes.features.map((f) =>
+      label(f.properties.name, f.properties.label, "label-lake")),
+  ]).addTo(map);
+
+  const wayPopup = (f) => popupBody(
+    `${f.properties.from} – ${f.properties.to}`,
+    `${WAY_LABEL[f.properties.kind] ?? "Route"}, ${f.properties.miles} miles`,
+    f.properties.kind === "rail"
+      ? h("p", { class: "text-xs text-base-content/70" },
+        "Railways are an invention of this map.")
+      : null);
+  const routes = L.layerGroup([
+    geo(data.roads, "roads", (f) => ({ className: `map-${f.properties.kind}` }),
+      wayPopup),
+    geo(data.rail, "roads", () => ({ className: "map-rail" }), wayPopup),
+  ]).addTo(map);
+
+  const groups = { political, geographic, routes };
+  for (const [name, group] of Object.entries(groups)) {
+    $(`#layer-${name}`).addEventListener("change", (e) => {
+      if (e.target.checked) group.addTo(map);
+      else group.remove();
+    });
+  }
+  await initUnderlay(map);
+  log.info("Layers loaded", { features: index.size });
+  return { base, index };
+}
+
+async function initUnderlay(map) {
+  const row = $("#layer-underlay-row");
+  let cfg;
+  try {
+    const res = await fetch("/api/underlay");
+    if (res.status !== 200) return;
+    cfg = await res.json();
+  } catch {
+    return;
+  }
+  const [[x0, y0], [x1, y1]] = cfg.bounds;
+  const overlay = L.imageOverlay(cfg.url, boundsOf([x0, y0, x1, y1]), {
+    pane: "underlay", opacity: cfg.opacity, alt: "Reference map image",
+  });
+  row.classList.remove("hidden");
+  $("#layer-underlay").addEventListener("change", (e) => {
+    if (e.target.checked) overlay.addTo(map);
+    else overlay.remove();
+  });
+}
+
+// Flies to a feature (by id or search result) and opens its popup.
+export function focusFeature(map, index, result) {
+  const entry = index.get(result.id);
+  const [x0, y0, x1, y1] = result.bounds;
+  if (x0 === x1 && y0 === y1) map.flyTo(toLatLng([x0, y0]), 0.5);
+  else map.flyToBounds(boundsOf(result.bounds).pad(0.1), { maxZoom: 1 });
+  if (entry) {
+    map.once("moveend", () => {
+      const at = result.label ? toLatLng(result.label) : undefined;
+      entry.layer.openPopup(at);
+    });
+  }
+}

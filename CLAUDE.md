@@ -1,0 +1,114 @@
+## Golarion Map
+
+You are a web development expert. You are designing a new web application. This
+document explains the requirements that must be adhered to.
+
+## Architecture & Design
+
+* The app must be authored in JavaScript or something that transpiles to
+  JavaScript. Prefer bun over node.
+
+* If any local storage is needed, use SQLite.
+
+* Use Tailwind for styling, with daisyUI on top of it for components and for
+  colour. Provide a light/dark/system mode selector.
+
+* Make good use of the screen, and avoid scrolling when possible. A page need
+  not take the full width of the window: a panel whose content fits comfortably
+  in less room may be narrower, sized by judgement to what it holds. But a panel
+  that isn't full width never shows a scrollbar because of the amount of content
+  in it; it is made wider first. Modals are never full width: they are only as
+  wide as their content needs.
+
+* Icons come from Font Awesome v7 Free rather than being drawn per control or
+  typed as text symbols, so they match each other and render the same
+  everywhere. An icon is never the only thing saying what a control does: it
+  carries a label a screen reader can read, and a control that pairs an icon
+  with a word keeps the word.
+
+* A question asked before something irreversible is the app's own dialog, drawn
+  like every other: `window.confirm` is never used, because the browser draws
+  it in its own chrome and it ignores the theme and the palette entirely. The
+  button that goes through with it names the action rather than saying "OK", so
+  it still says what will happen when read on its own, and the question can be
+  refused with Escape or the close control as well as with Cancel.
+
+* Observe OWASP Top Ten guidelines.
+
+* Observe best practices for modern web development.
+
+* All error messages should be user-friendly.
+
+* Implement consistent logging to aid debugging.
+
+* Whenever dealing with file paths, always use the path relative to the project
+  root, never the full path.
+
+* When I ask for a new feature or a change to a feature, update this file
+  accordingly. Make sure no line exceeds 80 characters when editing either one.
+
+## Features
+
+We are building a Google Maps type of site. Implement features in the following
+order:
+
+* Implement the basic functionality of Google Maps, but instead of Earth, we're
+  mapping the fictional planet Golarion.
+
+* Implement pan/zoom controls.
+
+* Implement a layer with political entities like borders, countries, cities.
+
+* Implement a layer with geographical entities like mountain ranges, rivers,
+  seas.
+
+* Implement directions calculation between major cities. Provide a selector for
+  walking, riding horseback, and train. Estimate the time travelled based on the
+  selected travel mode, distance, and terrain.
+
+## Implementation decisions
+
+These were agreed while building the first version; see PLAN.md for detail.
+
+* Scope is the Inner Sea region (Avistan and northern Garund). Geography is
+  hand-authored and approximate; nothing is copied from Paizo's map art. A
+  raster image the user has rights to can be shown underneath: put it in
+  `data/underlay/` and describe it in `data/underlay.json` as
+  `{ "image": "map.jpg", "bounds": [[x0, y0], [x1, y1]], "opacity": 0.6 }`.
+
+* Stack: Bun, vanilla ES modules, Leaflet with `CRS.Simple`, Tailwind v4 and
+  daisyUI 5 via `bun-plugin-tailwind`, Font Awesome 7 Free (solid icons only),
+  `bun:sqlite`. The client is bundled into `dist/` by `Bun.build` and served
+  by our own handler, because Bun's HTML-import routes cannot add the
+  security headers.
+
+* Coordinates are `[x, y]` in miles from the map's north-west corner, x east
+  and y south. The map is 4000 by 3600 miles; land runs on past its edges.
+
+* Source data lives in `data/geo/`. Nations are built from anchor points:
+  each is the union of its anchors' Voronoi cells, clipped to the land.
+  Outlines are smoothed when seeding. `bun run seed` builds
+  `data/golarion.sqlite`, and the server reseeds by itself when a source file
+  is newer than the database. The database is opened read-only at run time.
+
+* Travel times follow the PF2e travel speed table: walking 2.5 mph, riding
+  4 mph, 8 hours a day. Off-road, difficult terrain (hills, forest, desert)
+  halves speed and greater difficult terrain (mountains, swamp) cuts it to a
+  third; roads take away half of the penalty. Ships sail at 4 mph around the
+  clock. Trains run at 30 mph for 16 hours a day on a rail network invented
+  for this map, and train journeys reach stations on horseback. Routes
+  minimise travel days with A*.
+
+* Map colours come from daisyUI theme variables through CSS classes on the
+  SVG paths, so the map follows the theme without restyling in script. The
+  theme choice is a per-browser preference kept in `localStorage`.
+
+* All text from data is put into the page with `textContent` (see
+  `src/client/dom.js`), never `innerHTML`.
+
+* Commands: `bun run dev` (rebuilds the client on change), `bun run start`,
+  `bun run seed`, `bun run test`.
+
+## Conclusion
+
+Ask me about design decisions or for any additional details you may need.

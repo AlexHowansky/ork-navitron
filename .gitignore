@@ -1,0 +1,6 @@
+dist/
+data/golarion.sqlite*
+data/underlay/
+data/underlay.json
+node_modules/
+*.log
