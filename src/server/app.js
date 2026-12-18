@@ -91,14 +91,16 @@ function listFiles(dir) {
   return files;
 }
 
-export function createApp({ db, graph, distDir, underlay, underlayDir }) {
+export function createApp({ db, graph, distDir, underlay, underlayDir,
+  routesPerMinute = 60 }) {
   const layerCache = new Map();
   const cities = graph
     ? [...graph.nodes.values()].map(({ id, name, nation, rank, station }) =>
       ({ id, name, nation, rank, station }))
       .sort((a, b) => a.name.localeCompare(b.name))
     : [];
-  const routeLimit = rateLimiter({ limit: 60, windowMs: 60_000 });
+  const routeLimit = rateLimiter({ limit: routesPerMinute,
+    windowMs: 60_000 });
   const logLimit = rateLimiter({ limit: 10, windowMs: 60_000 });
   let staticFiles = listFiles(distDir);
 
@@ -163,7 +165,13 @@ export function createApp({ db, graph, distDir, underlay, underlayDir }) {
       if (!Object.hasOwn(MODES, mode)) {
         throw new HttpError(400, "Choose walking, horseback or train.");
       }
-      return json(findRoute(graph, from, to, mode));
+      const avoid = url.searchParams.get("avoidWater") ?? "0";
+      if (avoid !== "0" && avoid !== "1") {
+        throw new HttpError(400, "The water travel choice wasn't "
+          + "understood. Reload the page and try again.");
+      }
+      return json(findRoute(graph, from, to, mode,
+        { avoidWater: avoid === "1" }));
     }
 
     if (path === "/api/underlay" && method === "GET") {

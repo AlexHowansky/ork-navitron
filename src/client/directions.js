@@ -115,7 +115,8 @@ export function initDirections(map, { selectTab }) {
       h("div", { class: "flex items-start justify-between gap-3" },
         h("div", {},
           h("p", { class: "text-sm text-base-content/70" },
-            `${route.modeLabel}: ${route.from.name} to ${route.to.name}`),
+            `${route.modeLabel}: ${route.from.name} to ${route.to.name}`
+            + (route.avoidWater ? ", over land" : "")),
           h("p", { class: "text-2xl font-bold" }, formatDays(route.days)),
           h("p", { class: "text-sm" },
             `${Math.round(route.miles)} miles, ${formatHours(route.hours)} `
@@ -169,7 +170,7 @@ export function initDirections(map, { selectTab }) {
     submit.disabled = true;
     try {
       const params = new URLSearchParams({ from: from.value, to: to.value,
-        mode });
+        mode, avoidWater: $("#route-avoid-water").checked ? "1" : "0" });
       const route = await getJson(`/api/route?${params}`);
       log.debug("Route", route);
       render(route);

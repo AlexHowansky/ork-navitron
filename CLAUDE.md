@@ -65,16 +65,26 @@ order:
 * Implement directions calculation between major cities. Provide a selector for
   walking, riding horseback, and train. Estimate the time travelled based on the
   selected travel mode, distance, and terrain.
+  An "Avoid water travel" checkbox, unchecked by default, keeps the route
+  off ships; when no route stays on land, say so plainly.
 
 ## Implementation decisions
 
 These were agreed while building the first version; see PLAN.md for detail.
 
-* Scope is the Inner Sea region (Avistan and northern Garund). Geography is
-  hand-authored and approximate; nothing is copied from Paizo's map art. A
-  raster image the user has rights to can be shown underneath: put it in
+* Scope is the Inner Sea region (Avistan and northern Garund). Reference maps
+  the user supplied are in `assets/`; `assets/map2.jpg` is the main one.
+  They are used only as references and are never served or shown by the app.
+  A raster image the user has rights to can be shown underneath: put it in
   `data/underlay/` and describe it in `data/underlay.json` as
   `{ "image": "map.jpg", "bounds": [[x0, y0], [x1, y1]], "opacity": 0.6 }`.
+
+* `bun run trace` (needs ImageMagick) traces coastlines, lakes, forests and
+  mountains from `assets/map2.jpg` into `data/geo/land.geojson` and
+  `data/geo/traced.json`. One pixel of map2 is 1.25 miles. Cities, nation
+  anchors, names, rivers, deserts, swamps, hills and routes were read off the
+  reference maps by hand into the other files in `data/geo/`. Nation names
+  follow the Remaster (Gravelands, Sarkoris Scar, Ravounel, Vidrian).
 
 * Stack: Bun, vanilla ES modules, Leaflet with `CRS.Simple`, Tailwind v4 and
   daisyUI 5 via `bun-plugin-tailwind`, Font Awesome 7 Free (solid icons only),
@@ -83,13 +93,17 @@ These were agreed while building the first version; see PLAN.md for detail.
   security headers.
 
 * Coordinates are `[x, y]` in miles from the map's north-west corner, x east
-  and y south. The map is 4000 by 3600 miles; land runs on past its edges.
+  and y south. The map is 2400 by 3400 miles; land runs on past its edges.
 
 * Source data lives in `data/geo/`. Nations are built from anchor points:
-  each is the union of its anchors' Voronoi cells, clipped to the land.
-  Outlines are smoothed when seeding. `bun run seed` builds
-  `data/golarion.sqlite`, and the server reseeds by itself when a source file
-  is newer than the database. The database is opened read-only at run time.
+  each is the union of the Voronoi cells of its cities and extra anchors,
+  clipped to the land; island nations take the whole island their cities
+  stand on. Traced shapes are named by label points that fall inside them.
+  Roads, rail and sea lanes are laid out by A* over a 5-mile terrain grid,
+  so they follow the land or the water. Outlines are smoothed when seeding.
+  `bun run seed` builds `data/golarion.sqlite`, and the server reseeds by
+  itself when a source file is newer than the database. The database is
+  opened read-only at run time.
 
 * Travel times follow the PF2e travel speed table: walking 2.5 mph, riding
   4 mph, 8 hours a day. Off-road, difficult terrain (hills, forest, desert)
@@ -107,7 +121,7 @@ These were agreed while building the first version; see PLAN.md for detail.
   `src/client/dom.js`), never `innerHTML`.
 
 * Commands: `bun run dev` (rebuilds the client on change), `bun run start`,
-  `bun run seed`, `bun run test`.
+  `bun run seed`, `bun run trace`, `bun run test`.
 
 ## Conclusion
 

@@ -24,7 +24,7 @@ beforeAll(async () => {
   db = openDatabase(dbPath);
   app = createApp({
     db, graph: buildGraph(db.nodes(), db.edges()), distDir: dir,
-    underlay: null, underlayDir: null,
+    underlay: null, underlayDir: null, routesPerMinute: 1000,
   });
 });
 
@@ -90,7 +90,7 @@ describe("routes", () => {
   test("a train is faster than a horse, and a horse than walking", async () => {
     const days = {};
     for (const mode of ["walk", "horse", "train"]) {
-      const res = await get(`/api/route?from=westcrown&to=oppara&mode=${mode}`);
+      const res = await get(`/api/route?from=egorian&to=kerse&mode=${mode}`);
       expect(res.status).toBe(200);
       days[mode] = (await res.json()).days;
     }
@@ -128,5 +128,32 @@ describe("client logs", () => {
     expect((await post(JSON.stringify({ message: "x" }))).status).toBe(204);
     expect((await post("x".repeat(5000))).status).toBe(413);
     expect((await post("{not json")).status).toBe(400);
+  });
+});
+
+describe("avoid water travel", () => {
+  test("a route to an island needs the sea", async () => {
+    const res = await get("/api/route?from=westcrown&to=absalom&mode=walk"
+      + "&avoidWater=1");
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toMatch(/stays on land/);
+  });
+
+  test("an overland route never takes a ship", async () => {
+    const sails = await (await get("/api/route?from=westcrown&to=oppara"
+      + "&mode=horse&avoidWater=0")).json();
+    expect(sails.steps.some((s) => s.means === "ship")).toBe(true);
+    const res = await get("/api/route?from=westcrown&to=oppara&mode=horse"
+      + "&avoidWater=1");
+    expect(res.status).toBe(200);
+    const land = await res.json();
+    expect(land.avoidWater).toBe(true);
+    expect(land.steps.some((s) => s.means === "ship")).toBe(false);
+  });
+
+  test("a bad value is refused", async () => {
+    const res = await get("/api/route?from=westcrown&to=oppara&mode=horse"
+      + "&avoidWater=yes");
+    expect(res.status).toBe(400);
   });
 });

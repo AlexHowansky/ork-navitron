@@ -5,8 +5,8 @@
 import L from "leaflet";
 import { $ } from "./dom.js";
 
-export const MAP_WIDTH = 4000;
-export const MAP_HEIGHT = 3600;
+export { MAP_HEIGHT, MAP_WIDTH } from "../shared/geo.js";
+import { MAP_HEIGHT, MAP_WIDTH } from "../shared/geo.js";
 
 export const toLatLng = ([x, y]) => L.latLng(-y, x);
 export const fromLatLng = (ll) => [ll.lng, -ll.lat];
@@ -15,7 +15,7 @@ export const coordsToLatLng = (c) => L.latLng(-c[1], c[0]);
 export const REGION = L.latLngBounds(toLatLng([0, MAP_HEIGHT]),
   toLatLng([MAP_WIDTH, 0]));
 // The Inner Sea itself, framed when the map opens.
-const HOME = L.latLngBounds(toLatLng([620, 3300]), toLatLng([3450, 0]));
+const HOME = L.latLngBounds(toLatLng([350, 3100]), toLatLng([2400, 150]));
 
 // Bounds of [minX, minY, maxX, maxY].
 export const boundsOf = ([x0, y0, x1, y1]) =>

@@ -1,52 +1,1375 @@
 {
-  "_comment": "rank: capital | major | town. at: [x, y] in miles from the north-west corner.",
-  "cities": [
-    { "id": "kalsgard", "name": "Kalsgard", "nation": "linnorm", "rank": "capital", "at": [820, 320] },
-    { "id": "whitethrone", "name": "Whitethrone", "nation": "irrisen", "rank": "capital", "at": [1550, 300] },
-    { "id": "magnimar", "name": "Magnimar", "nation": "varisia", "rank": "major", "at": [890, 1060] },
-    { "id": "korvosa", "name": "Korvosa", "nation": "varisia", "rank": "major", "at": [1125, 1125] },
-    { "id": "riddleport", "name": "Riddleport", "nation": "varisia", "rank": "town", "at": [710, 780] },
-    { "id": "sandpoint", "name": "Sandpoint", "nation": "varisia", "rank": "town", "at": [740, 990] },
-    { "id": "kaermaga", "name": "Kaer Maga", "nation": "varisia", "rank": "town", "at": [1000, 900] },
-    { "id": "janderhoff", "name": "Janderhoff", "nation": "varisia", "rank": "town", "at": [1150, 800] },
-    { "id": "urgir", "name": "Urgir", "nation": "belkzen", "rank": "capital", "at": [1450, 900] },
-    { "id": "starfall", "name": "Starfall", "nation": "numeria", "rank": "capital", "at": [1800, 600] },
-    { "id": "caliphas", "name": "Caliphas", "nation": "ustalav", "rank": "capital", "at": [1950, 985] },
-    { "id": "vigil", "name": "Vigil", "nation": "gravelands", "rank": "town", "at": [1760, 990] },
-    { "id": "nerosyan", "name": "Nerosyan", "nation": "mendev", "rank": "capital", "at": [2270, 720] },
-    { "id": "newstetven", "name": "New Stetven", "nation": "brevoy", "rank": "capital", "at": [2650, 720] },
-    { "id": "restov", "name": "Restov", "nation": "brevoy", "rank": "town", "at": [2700, 850] },
-    { "id": "pitax", "name": "Pitax", "nation": "riverkingdoms", "rank": "town", "at": [2500, 1000] },
-    { "id": "iadara", "name": "Iadara", "nation": "kyonin", "rank": "capital", "at": [2240, 1080] },
-    { "id": "tamran", "name": "Tamran", "nation": "nirmathas", "rank": "capital", "at": [1690, 1080] },
-    { "id": "canorate", "name": "Canorate", "nation": "molthune", "rank": "capital", "at": [1600, 1240] },
-    { "id": "kerse", "name": "Kerse", "nation": "druma", "rank": "capital", "at": [2000, 1290] },
-    { "id": "elidir", "name": "Elidir", "nation": "isger", "rank": "capital", "at": [1770, 1390] },
-    { "id": "egorian", "name": "Egorian", "nation": "cheliax", "rank": "capital", "at": [1500, 1450] },
-    { "id": "westcrown", "name": "Westcrown", "nation": "cheliax", "rank": "major", "at": [1420, 1600] },
-    { "id": "ostenso", "name": "Ostenso", "nation": "cheliax", "rank": "town", "at": [1300, 1690] },
-    { "id": "corentyn", "name": "Corentyn", "nation": "cheliax", "rank": "town", "at": [1120, 1660] },
-    { "id": "kintargo", "name": "Kintargo", "nation": "cheliax", "rank": "town", "at": [1050, 1330] },
-    { "id": "almas", "name": "Almas", "nation": "andoran", "rank": "capital", "at": [2000, 1650] },
-    { "id": "augustana", "name": "Augustana", "nation": "andoran", "rank": "major", "at": [1850, 1670] },
-    { "id": "isarn", "name": "Isarn", "nation": "galt", "rank": "capital", "at": [2350, 1300] },
-    { "id": "highhelm", "name": "Highhelm", "nation": "fivekings", "rank": "capital", "at": [2280, 1550] },
-    { "id": "oppara", "name": "Oppara", "nation": "taldor", "rank": "capital", "at": [2700, 1720] },
-    { "id": "cassomir", "name": "Cassomir", "nation": "taldor", "rank": "town", "at": [2420, 1680] },
-    { "id": "zimar", "name": "Zimar", "nation": "taldor", "rank": "town", "at": [2650, 1300] },
-    { "id": "katheer", "name": "Katheer", "nation": "qadira", "rank": "capital", "at": [3140, 1770] },
-    { "id": "absalom", "name": "Absalom", "nation": "absalom", "rank": "capital", "at": [2090, 1940] },
-    { "id": "ilizmagorti", "name": "Ilizmagorti", "nation": "mediogalti", "rank": "capital", "at": [1180, 2060] },
-    { "id": "azir", "name": "Azir", "nation": "rahadoum", "rank": "capital", "at": [2050, 2190] },
-    { "id": "merab", "name": "Merab", "nation": "thuvia", "rank": "capital", "at": [2450, 2150] },
-    { "id": "sothis", "name": "Sothis", "nation": "osirion", "rank": "capital", "at": [2900, 2200] },
-    { "id": "tephu", "name": "Tephu", "nation": "osirion", "rank": "town", "at": [2800, 2600] },
-    { "id": "quantium", "name": "Quantium", "nation": "nex", "rank": "capital", "at": [2550, 2450] },
-    { "id": "alkenstar", "name": "Alkenstar", "nation": "manawastes", "rank": "capital", "at": [2300, 2750] },
-    { "id": "mechitar", "name": "Mechitar", "nation": "geb", "rank": "capital", "at": [2450, 2950] },
-    { "id": "katapesh", "name": "Katapesh", "nation": "katapesh", "rank": "capital", "at": [3050, 2850] },
-    { "id": "portperil", "name": "Port Peril", "nation": "shackles", "rank": "capital", "at": [1220, 2600] },
-    { "id": "kibwe", "name": "Kibwe", "nation": "mwangi", "rank": "major", "at": [1700, 2900] },
-    { "id": "senghor", "name": "Senghor", "nation": "mwangi", "rank": "town", "at": [1150, 3250] }
-  ]
+ "_comment": "rank: capital | major | town. at: [x, y] in miles from the north-west corner.",
+ "cities": [
+  {
+   "id": "kalsgard",
+   "name": "Kalsgard",
+   "nation": "linnorm",
+   "rank": "capital",
+   "at": [
+    469,
+    206
+   ]
+  },
+  {
+   "id": "trollheim",
+   "name": "Trollheim",
+   "nation": "linnorm",
+   "rank": "town",
+   "at": [
+    622,
+    212
+   ]
+  },
+  {
+   "id": "jol",
+   "name": "Jol",
+   "nation": "linnorm",
+   "rank": "town",
+   "at": [
+    540,
+    366
+   ]
+  },
+  {
+   "id": "halgrim",
+   "name": "Halgrim",
+   "nation": "linnorm",
+   "rank": "town",
+   "at": [
+    244,
+    444
+   ]
+  },
+  {
+   "id": "bildt",
+   "name": "Bildt",
+   "nation": "linnorm",
+   "rank": "town",
+   "at": [
+    134,
+    185
+   ]
+  },
+  {
+   "id": "algidheart",
+   "name": "Algidheart",
+   "nation": "linnorm",
+   "rank": "town",
+   "at": [
+    686,
+    194
+   ]
+  },
+  {
+   "id": "whitethrone",
+   "name": "Whitethrone",
+   "nation": "irrisen",
+   "rank": "capital",
+   "at": [
+    852,
+    205
+   ]
+  },
+  {
+   "id": "hoarwood",
+   "name": "Hoarwood",
+   "nation": "irrisen",
+   "rank": "town",
+   "at": [
+    926,
+    332
+   ]
+  },
+  {
+   "id": "icestair",
+   "name": "Icestair",
+   "nation": "mammoth",
+   "rank": "town",
+   "at": [
+    1011,
+    89
+   ]
+  },
+  {
+   "id": "hillscross",
+   "name": "Hillscross",
+   "nation": "mammoth",
+   "rank": "town",
+   "at": [
+    1151,
+    238
+   ]
+  },
+  {
+   "id": "tulguth",
+   "name": "Tulguth",
+   "nation": "mammoth",
+   "rank": "town",
+   "at": [
+    1309,
+    108
+   ]
+  },
+  {
+   "id": "dyinglight",
+   "name": "Dyinglight",
+   "nation": "mammoth",
+   "rank": "town",
+   "at": [
+    1449,
+    111
+   ]
+  },
+  {
+   "id": "magnimar",
+   "name": "Magnimar",
+   "nation": "varisia",
+   "rank": "major",
+   "at": [
+    564,
+    884
+   ]
+  },
+  {
+   "id": "korvosa",
+   "name": "Korvosa",
+   "nation": "varisia",
+   "rank": "major",
+   "at": [
+    999,
+    922
+   ]
+  },
+  {
+   "id": "riddleport",
+   "name": "Riddleport",
+   "nation": "varisia",
+   "rank": "town",
+   "at": [
+    621,
+    655
+   ]
+  },
+  {
+   "id": "sandpoint",
+   "name": "Sandpoint",
+   "nation": "varisia",
+   "rank": "town",
+   "at": [
+    652,
+    765
+   ]
+  },
+  {
+   "id": "kaermaga",
+   "name": "Kaer Maga",
+   "nation": "varisia",
+   "rank": "town",
+   "at": [
+    951,
+    740
+   ]
+  },
+  {
+   "id": "janderhoff",
+   "name": "Janderhoff",
+   "nation": "varisia",
+   "rank": "town",
+   "at": [
+    991,
+    828
+   ]
+  },
+  {
+   "id": "celwynvian",
+   "name": "Celwynvian",
+   "nation": "varisia",
+   "rank": "town",
+   "at": [
+    505,
+    565
+   ]
+  },
+  {
+   "id": "urglin",
+   "name": "Urglin",
+   "nation": "varisia",
+   "rank": "town",
+   "at": [
+    999,
+    642
+   ]
+  },
+  {
+   "id": "urgir",
+   "name": "Urgir",
+   "nation": "belkzen",
+   "rank": "capital",
+   "at": [
+    1248,
+    635
+   ]
+  },
+  {
+   "id": "serawall",
+   "name": "Serawall",
+   "nation": "belkzen",
+   "rank": "town",
+   "at": [
+    1222,
+    492
+   ]
+  },
+  {
+   "id": "vigil",
+   "name": "Vigil",
+   "nation": "gravelands",
+   "rank": "major",
+   "at": [
+    1318,
+    680
+   ]
+  },
+  {
+   "id": "vellumis",
+   "name": "Vellumis",
+   "nation": "gravelands",
+   "rank": "town",
+   "at": [
+    1405,
+    870
+   ]
+  },
+  {
+   "id": "firrine",
+   "name": "Firrine",
+   "nation": "gravelands",
+   "rank": "town",
+   "at": [
+    1272,
+    689
+   ]
+  },
+  {
+   "id": "caliphas",
+   "name": "Caliphas",
+   "nation": "ustalav",
+   "rank": "capital",
+   "at": [
+    1510,
+    775
+   ]
+  },
+  {
+   "id": "ardis",
+   "name": "Ardis",
+   "nation": "ustalav",
+   "rank": "town",
+   "at": [
+    1466,
+    562
+   ]
+  },
+  {
+   "id": "carrionhill",
+   "name": "Carrion Hill",
+   "nation": "ustalav",
+   "rank": "town",
+   "at": [
+    1575,
+    592
+   ]
+  },
+  {
+   "id": "karcau",
+   "name": "Karcau",
+   "nation": "ustalav",
+   "rank": "town",
+   "at": [
+    1545,
+    451
+   ]
+  },
+  {
+   "id": "tamrivena",
+   "name": "Tamrivena",
+   "nation": "ustalav",
+   "rank": "town",
+   "at": [
+    1371,
+    496
+   ]
+  },
+  {
+   "id": "thronestep",
+   "name": "Thronestep",
+   "nation": "razmiran",
+   "rank": "capital",
+   "at": [
+    1609,
+    804
+   ]
+  },
+  {
+   "id": "starfall",
+   "name": "Starfall",
+   "nation": "numeria",
+   "rank": "capital",
+   "at": [
+    1768,
+    428
+   ]
+  },
+  {
+   "id": "storasta",
+   "name": "Storasta",
+   "nation": "numeria",
+   "rank": "town",
+   "at": [
+    1641,
+    368
+   ]
+  },
+  {
+   "id": "iz",
+   "name": "Iz",
+   "nation": "sarkoris",
+   "rank": "town",
+   "at": [
+    1608,
+    166
+   ]
+  },
+  {
+   "id": "undarin",
+   "name": "Undarin",
+   "nation": "sarkoris",
+   "rank": "town",
+   "at": [
+    1511,
+    278
+   ]
+  },
+  {
+   "id": "drezen",
+   "name": "Drezen",
+   "nation": "sarkoris",
+   "rank": "town",
+   "at": [
+    1782,
+    85
+   ]
+  },
+  {
+   "id": "nerosyan",
+   "name": "Nerosyan",
+   "nation": "mendev",
+   "rank": "capital",
+   "at": [
+    1698,
+    355
+   ]
+  },
+  {
+   "id": "kenabres",
+   "name": "Kenabres",
+   "nation": "mendev",
+   "rank": "town",
+   "at": [
+    1750,
+    196
+   ]
+  },
+  {
+   "id": "egede",
+   "name": "Egede",
+   "nation": "mendev",
+   "rank": "town",
+   "at": [
+    1975,
+    229
+   ]
+  },
+  {
+   "id": "newstetven",
+   "name": "New Stetven",
+   "nation": "brevoy",
+   "rank": "capital",
+   "at": [
+    2222,
+    482
+   ]
+  },
+  {
+   "id": "restov",
+   "name": "Restov",
+   "nation": "brevoy",
+   "rank": "major",
+   "at": [
+    2342,
+    562
+   ]
+  },
+  {
+   "id": "portice",
+   "name": "Port Ice",
+   "nation": "brevoy",
+   "rank": "town",
+   "at": [
+    2112,
+    301
+   ]
+  },
+  {
+   "id": "skywatch",
+   "name": "Skywatch",
+   "nation": "brevoy",
+   "rank": "town",
+   "at": [
+    2306,
+    292
+   ]
+  },
+  {
+   "id": "pitax",
+   "name": "Pitax",
+   "nation": "riverkingdoms",
+   "rank": "town",
+   "at": [
+    2099,
+    584
+   ]
+  },
+  {
+   "id": "mivon",
+   "name": "Mivon",
+   "nation": "riverkingdoms",
+   "rank": "town",
+   "at": [
+    2171,
+    672
+   ]
+  },
+  {
+   "id": "daggermark",
+   "name": "Daggermark",
+   "nation": "riverkingdoms",
+   "rank": "town",
+   "at": [
+    1769,
+    709
+   ]
+  },
+  {
+   "id": "gralton",
+   "name": "Gralton",
+   "nation": "riverkingdoms",
+   "rank": "town",
+   "at": [
+    1952,
+    730
+   ]
+  },
+  {
+   "id": "sevenarches",
+   "name": "Sevenarches",
+   "nation": "riverkingdoms",
+   "rank": "town",
+   "at": [
+    1846,
+    781
+   ]
+  },
+  {
+   "id": "tymon",
+   "name": "Tymon",
+   "nation": "riverkingdoms",
+   "rank": "town",
+   "at": [
+    1702,
+    796
+   ]
+  },
+  {
+   "id": "xer",
+   "name": "Xer",
+   "nation": "riverkingdoms",
+   "rank": "town",
+   "at": [
+    1746,
+    916
+   ]
+  },
+  {
+   "id": "iadara",
+   "name": "Iadara",
+   "nation": "kyonin",
+   "rank": "capital",
+   "at": [
+    1819,
+    965
+   ]
+  },
+  {
+   "id": "greengald",
+   "name": "Greengald",
+   "nation": "kyonin",
+   "rank": "town",
+   "at": [
+    1675,
+    955
+   ]
+  },
+  {
+   "id": "isarn",
+   "name": "Isarn",
+   "nation": "galt",
+   "rank": "capital",
+   "at": [
+    2094,
+    940
+   ]
+  },
+  {
+   "id": "edme",
+   "name": "Edme",
+   "nation": "galt",
+   "rank": "town",
+   "at": [
+    2305,
+    920
+   ]
+  },
+  {
+   "id": "litran",
+   "name": "Litran",
+   "nation": "galt",
+   "rank": "town",
+   "at": [
+    2101,
+    1012
+   ]
+  },
+  {
+   "id": "woodsedge",
+   "name": "Woodsedge",
+   "nation": "galt",
+   "rank": "town",
+   "at": [
+    1898,
+    1138
+   ]
+  },
+  {
+   "id": "highhelm",
+   "name": "Highhelm",
+   "nation": "fivekings",
+   "rank": "capital",
+   "at": [
+    1681,
+    1202
+   ]
+  },
+  {
+   "id": "tamran",
+   "name": "Tamran",
+   "nation": "nirmathas",
+   "rank": "capital",
+   "at": [
+    1298,
+    982
+   ]
+  },
+  {
+   "id": "skelt",
+   "name": "Skelt",
+   "nation": "nirmathas",
+   "rank": "town",
+   "at": [
+    1150,
+    920
+   ]
+  },
+  {
+   "id": "canorate",
+   "name": "Canorate",
+   "nation": "molthune",
+   "rank": "capital",
+   "at": [
+    1348,
+    1161
+   ]
+  },
+  {
+   "id": "fortramgate",
+   "name": "Fort Ramgate",
+   "nation": "molthune",
+   "rank": "town",
+   "at": [
+    1240,
+    1041
+   ]
+  },
+  {
+   "id": "kraggodan",
+   "name": "Kraggodan",
+   "nation": "molthune",
+   "rank": "town",
+   "at": [
+    1152,
+    1082
+   ]
+  },
+  {
+   "id": "pangolais",
+   "name": "Pangolais",
+   "nation": "nidal",
+   "rank": "capital",
+   "at": [
+    984,
+    1174
+   ]
+  },
+  {
+   "id": "nisroch",
+   "name": "Nisroch",
+   "nation": "nidal",
+   "rank": "town",
+   "at": [
+    829,
+    1150
+   ]
+  },
+  {
+   "id": "kintargo",
+   "name": "Kintargo",
+   "nation": "ravounel",
+   "rank": "capital",
+   "at": [
+    739,
+    1251
+   ]
+  },
+  {
+   "id": "egorian",
+   "name": "Egorian",
+   "nation": "cheliax",
+   "rank": "capital",
+   "at": [
+    876,
+    1615
+   ]
+  },
+  {
+   "id": "westcrown",
+   "name": "Westcrown",
+   "nation": "cheliax",
+   "rank": "major",
+   "at": [
+    822,
+    1735
+   ]
+  },
+  {
+   "id": "pezzack",
+   "name": "Pezzack",
+   "nation": "cheliax",
+   "rank": "town",
+   "at": [
+    558,
+    1435
+   ]
+  },
+  {
+   "id": "corentyn",
+   "name": "Corentyn",
+   "nation": "cheliax",
+   "rank": "town",
+   "at": [
+    509,
+    1871
+   ]
+  },
+  {
+   "id": "senara",
+   "name": "Senara",
+   "nation": "cheliax",
+   "rank": "town",
+   "at": [
+    1226,
+    1472
+   ]
+  },
+  {
+   "id": "brastlewark",
+   "name": "Brastlewark",
+   "nation": "cheliax",
+   "rank": "town",
+   "at": [
+    1368,
+    1552
+   ]
+  },
+  {
+   "id": "ostenso",
+   "name": "Ostenso",
+   "nation": "cheliax",
+   "rank": "town",
+   "at": [
+    1394,
+    1709
+   ]
+  },
+  {
+   "id": "ridwan",
+   "name": "Ridwan",
+   "nation": "cheliax",
+   "rank": "town",
+   "at": [
+    1092,
+    1279
+   ]
+  },
+  {
+   "id": "elidir",
+   "name": "Elidir",
+   "nation": "isger",
+   "rank": "capital",
+   "at": [
+    1458,
+    1260
+   ]
+  },
+  {
+   "id": "logas",
+   "name": "Logas",
+   "nation": "isger",
+   "rank": "town",
+   "at": [
+    1361,
+    1358
+   ]
+  },
+  {
+   "id": "kerse",
+   "name": "Kerse",
+   "nation": "druma",
+   "rank": "capital",
+   "at": [
+    1585,
+    1098
+   ]
+  },
+  {
+   "id": "macridi",
+   "name": "Macridi",
+   "nation": "druma",
+   "rank": "town",
+   "at": [
+    1608,
+    1232
+   ]
+  },
+  {
+   "id": "almas",
+   "name": "Almas",
+   "nation": "andoran",
+   "rank": "capital",
+   "at": [
+    1732,
+    1612
+   ]
+  },
+  {
+   "id": "augustana",
+   "name": "Augustana",
+   "nation": "andoran",
+   "rank": "major",
+   "at": [
+    1530,
+    1625
+   ]
+  },
+  {
+   "id": "oregent",
+   "name": "Oregent",
+   "nation": "andoran",
+   "rank": "town",
+   "at": [
+    1645,
+    1511
+   ]
+  },
+  {
+   "id": "carpenden",
+   "name": "Carpenden",
+   "nation": "andoran",
+   "rank": "town",
+   "at": [
+    1750,
+    1415
+   ]
+  },
+  {
+   "id": "falconshollow",
+   "name": "Falcon's Hollow",
+   "nation": "andoran",
+   "rank": "town",
+   "at": [
+    1632,
+    1398
+   ]
+  },
+  {
+   "id": "oppara",
+   "name": "Oppara",
+   "nation": "taldor",
+   "rank": "capital",
+   "at": [
+    2095,
+    1672
+   ]
+  },
+  {
+   "id": "cassomir",
+   "name": "Cassomir",
+   "nation": "taldor",
+   "rank": "major",
+   "at": [
+    1915,
+    1535
+   ]
+  },
+  {
+   "id": "zimar",
+   "name": "Zimar",
+   "nation": "taldor",
+   "rank": "town",
+   "at": [
+    2246,
+    1779
+   ]
+  },
+  {
+   "id": "maheto",
+   "name": "Maheto",
+   "nation": "taldor",
+   "rank": "town",
+   "at": [
+    2205,
+    1396
+   ]
+  },
+  {
+   "id": "yanmass",
+   "name": "Yanmass",
+   "nation": "taldor",
+   "rank": "town",
+   "at": [
+    2229,
+    1181
+   ]
+  },
+  {
+   "id": "wispil",
+   "name": "Wispil",
+   "nation": "taldor",
+   "rank": "town",
+   "at": [
+    1968,
+    1308
+   ]
+  },
+  {
+   "id": "bellis",
+   "name": "Bellis",
+   "nation": "taldor",
+   "rank": "town",
+   "at": [
+    1860,
+    1309
+   ]
+  },
+  {
+   "id": "katheer",
+   "name": "Katheer",
+   "nation": "qadira",
+   "rank": "capital",
+   "at": [
+    2186,
+    1921
+   ]
+  },
+  {
+   "id": "gurat",
+   "name": "Gurat",
+   "nation": "qadira",
+   "rank": "town",
+   "at": [
+    2311,
+    2071
+   ]
+  },
+  {
+   "id": "sedeq",
+   "name": "Sedeq",
+   "nation": "qadira",
+   "rank": "town",
+   "at": [
+    2262,
+    2415
+   ]
+  },
+  {
+   "id": "absalom",
+   "name": "Absalom",
+   "nation": "absalom",
+   "rank": "capital",
+   "at": [
+    1898,
+    1856
+   ]
+  },
+  {
+   "id": "escadar",
+   "name": "Escadar",
+   "nation": "absalom",
+   "rank": "town",
+   "at": [
+    1838,
+    1760
+   ]
+  },
+  {
+   "id": "diobel",
+   "name": "Diobel",
+   "nation": "absalom",
+   "rank": "town",
+   "at": [
+    1810,
+    1866
+   ]
+  },
+  {
+   "id": "promise",
+   "name": "Promise",
+   "nation": "hermea",
+   "rank": "capital",
+   "at": [
+    338,
+    1136
+   ]
+  },
+  {
+   "id": "ilizmagorti",
+   "name": "Ilizmagorti",
+   "nation": "mediogalti",
+   "rank": "capital",
+   "at": [
+    160,
+    2344
+   ]
+  },
+  {
+   "id": "azir",
+   "name": "Azir",
+   "nation": "rahadoum",
+   "rank": "capital",
+   "at": [
+    500,
+    2039
+   ]
+  },
+  {
+   "id": "botosani",
+   "name": "Botosani",
+   "nation": "rahadoum",
+   "rank": "town",
+   "at": [
+    439,
+    2148
+   ]
+  },
+  {
+   "id": "manaket",
+   "name": "Manaket",
+   "nation": "rahadoum",
+   "rank": "town",
+   "at": [
+    732,
+    1988
+   ]
+  },
+  {
+   "id": "merab",
+   "name": "Merab",
+   "nation": "thuvia",
+   "rank": "capital",
+   "at": [
+    1129,
+    1966
+   ]
+  },
+  {
+   "id": "aspenthar",
+   "name": "Aspenthar",
+   "nation": "thuvia",
+   "rank": "town",
+   "at": [
+    1296,
+    1994
+   ]
+  },
+  {
+   "id": "lamasara",
+   "name": "Lamasara",
+   "nation": "thuvia",
+   "rank": "town",
+   "at": [
+    1450,
+    2096
+   ]
+  },
+  {
+   "id": "pashow",
+   "name": "Pashow",
+   "nation": "thuvia",
+   "rank": "town",
+   "at": [
+    1261,
+    2171
+   ]
+  },
+  {
+   "id": "duwwor",
+   "name": "Duwwor",
+   "nation": "thuvia",
+   "rank": "town",
+   "at": [
+    1062,
+    2210
+   ]
+  },
+  {
+   "id": "sothis",
+   "name": "Sothis",
+   "nation": "osirion",
+   "rank": "capital",
+   "at": [
+    1766,
+    2141
+   ]
+  },
+  {
+   "id": "totra",
+   "name": "Totra",
+   "nation": "osirion",
+   "rank": "town",
+   "at": [
+    1711,
+    2066
+   ]
+  },
+  {
+   "id": "eto",
+   "name": "Eto",
+   "nation": "osirion",
+   "rank": "town",
+   "at": [
+    1701,
+    2171
+   ]
+  },
+  {
+   "id": "ipeq",
+   "name": "Ipeq",
+   "nation": "osirion",
+   "rank": "town",
+   "at": [
+    1694,
+    2316
+   ]
+  },
+  {
+   "id": "shimansekh",
+   "name": "Shiman-Sekh",
+   "nation": "osirion",
+   "rank": "town",
+   "at": [
+    1566,
+    2054
+   ]
+  },
+  {
+   "id": "katapesh",
+   "name": "Katapesh",
+   "nation": "katapesh",
+   "rank": "capital",
+   "at": [
+    1828,
+    2505
+   ]
+  },
+  {
+   "id": "solku",
+   "name": "Solku",
+   "nation": "katapesh",
+   "rank": "town",
+   "at": [
+    1579,
+    2510
+   ]
+  },
+  {
+   "id": "okeno",
+   "name": "Okeno",
+   "nation": "katapesh",
+   "rank": "town",
+   "at": [
+    2020,
+    2372
+   ]
+  },
+  {
+   "id": "quantium",
+   "name": "Quantium",
+   "nation": "nex",
+   "rank": "capital",
+   "at": [
+    1732,
+    2700
+   ]
+  },
+  {
+   "id": "oenopion",
+   "name": "Oenopion",
+   "nation": "nex",
+   "rank": "town",
+   "at": [
+    1568,
+    2655
+   ]
+  },
+  {
+   "id": "ecanus",
+   "name": "Ecanus",
+   "nation": "nex",
+   "rank": "town",
+   "at": [
+    1602,
+    2766
+   ]
+  },
+  {
+   "id": "alkenstar",
+   "name": "Alkenstar",
+   "nation": "manawastes",
+   "rank": "capital",
+   "at": [
+    1529,
+    2821
+   ]
+  },
+  {
+   "id": "mechitar",
+   "name": "Mechitar",
+   "nation": "geb",
+   "rank": "capital",
+   "at": [
+    1686,
+    3120
+   ]
+  },
+  {
+   "id": "yled",
+   "name": "Yled",
+   "nation": "geb",
+   "rank": "town",
+   "at": [
+    1679,
+    2861
+   ]
+  },
+  {
+   "id": "graydirge",
+   "name": "Graydirge",
+   "nation": "geb",
+   "rank": "town",
+   "at": [
+    1584,
+    2940
+   ]
+  },
+  {
+   "id": "hyrantam",
+   "name": "Hyrantam",
+   "nation": "sodden",
+   "rank": "town",
+   "at": [
+    738,
+    2508
+   ]
+  },
+  {
+   "id": "portperil",
+   "name": "Port Peril",
+   "nation": "shackles",
+   "rank": "capital",
+   "at": [
+    395,
+    2862
+   ]
+  },
+  {
+   "id": "drenchport",
+   "name": "Drenchport",
+   "nation": "shackles",
+   "rank": "town",
+   "at": [
+    362,
+    2729
+   ]
+  },
+  {
+   "id": "quent",
+   "name": "Quent",
+   "nation": "shackles",
+   "rank": "town",
+   "at": [
+    271,
+    2860
+   ]
+  },
+  {
+   "id": "bloodcove",
+   "name": "Bloodcove",
+   "nation": "vidrian",
+   "rank": "town",
+   "at": [
+    505,
+    2970
+   ]
+  },
+  {
+   "id": "kibwe",
+   "name": "Kibwe",
+   "nation": "mwangi",
+   "rank": "major",
+   "at": [
+    1246,
+    2700
+   ]
+  },
+  {
+   "id": "usaro",
+   "name": "Usaro",
+   "nation": "mwangi",
+   "rank": "town",
+   "at": [
+    925,
+    2700
+   ]
+  },
+  {
+   "id": "jaha",
+   "name": "Jaha",
+   "nation": "mwangi",
+   "rank": "town",
+   "at": [
+    1011,
+    2464
+   ]
+  },
+  {
+   "id": "kokutang",
+   "name": "Kokutang",
+   "nation": "mwangi",
+   "rank": "town",
+   "at": [
+    735,
+    2604
+   ]
+  },
+  {
+   "id": "jula",
+   "name": "Jula",
+   "nation": "mwangi",
+   "rank": "town",
+   "at": [
+    610,
+    2652
+   ]
+  },
+  {
+   "id": "nantambu",
+   "name": "Nantambu",
+   "nation": "mwangi",
+   "rank": "town",
+   "at": [
+    759,
+    2805
+   ]
+  },
+  {
+   "id": "osibu",
+   "name": "Osibu",
+   "nation": "mwangi",
+   "rank": "town",
+   "at": [
+    1189,
+    3089
+   ]
+  },
+  {
+   "id": "mzali",
+   "name": "Mzali",
+   "nation": "mwangi",
+   "rank": "town",
+   "at": [
+    980,
+    3279
+   ]
+  },
+  {
+   "id": "eleder",
+   "name": "Eleder",
+   "nation": "vidrian",
+   "rank": "capital",
+   "at": [
+    605,
+    3216
+   ]
+  },
+  {
+   "id": "senghor",
+   "name": "Senghor",
+   "nation": "vidrian",
+   "rank": "town",
+   "at": [
+    369,
+    3142
+   ]
+  },
+  {
+   "id": "kalabuto",
+   "name": "Kalabuto",
+   "nation": "vidrian",
+   "rank": "town",
+   "at": [
+    858,
+    3249
+   ]
+  },
+  {
+   "id": "niswan",
+   "name": "Niswan",
+   "nation": "jalmeray",
+   "rank": "capital",
+   "at": [
+    2116,
+    2804
+   ]
+  }
+ ]
 }

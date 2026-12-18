@@ -6,11 +6,11 @@ import { Database } from "bun:sqlite";
 import { renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
-  geometryBounds, pointInGeometry, ringCentroid, smooth,
+  distance, geometryBounds, pointInGeometry, ringCentroid, smooth,
 } from "../shared/geo.js";
 import {
-  buildNations, landShare, polygonFromRing, polylineLength, terrainMix,
-  wayPoints,
+  buildNations, buildTravelGrid, clipToLand, landShare, polygonFromRing, polylineLength,
+  routeWay, terrainMix, wayPoints,
 } from "./geobuild.js";
 import { log } from "./log.js";
 
@@ -61,6 +61,32 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 const SEARCHABLE = new Set(["nations", "cities", "seas", "lakes", "terrain",
   "rivers"]);
 
+// Gives each traced shape the name whose point lies inside it, or failing
+// that the nearest shape within 40 miles.
+export function nameShapes(shapes, names) {
+  const leftovers = [];
+  for (const n of names) {
+    let match = shapes.find((s) => !s.name && pointInGeometry(n.at, s.geometry));
+    if (!match) {
+      let best = 40;
+      for (const s of shapes) {
+        if (s.name) continue;
+        const d = distance(n.at, ringCentroid(s.geometry.coordinates[0]));
+        if (d < best) { best = d; match = s; }
+      }
+    }
+    if (match) {
+      match.name = n.name;
+      match.label = n.at;
+    } else {
+      // Part of a shape that already has a name (ranges often run
+      // together): keep the name as a labelled point.
+      leftovers.push(n);
+    }
+  }
+  return leftovers;
+}
+
 export async function seed(target = DB_PATH) {
   const started = performance.now();
   const land = await readJson("land.geojson");
@@ -68,15 +94,49 @@ export async function seed(target = DB_PATH) {
   const { cities } = await readJson("cities.json");
   const geo = await readJson("geography.json");
   const routes = await readJson("routes.json");
+  const traced = await readJson("traced.json");
 
-  // Round the hand-drawn outlines before anything is derived from them.
+  // Traced outlines are pixel-stepped: round them a little. Hand-drawn
+  // shapes get a stronger rounding.
   for (const f of land.features) {
-    f.geometry.coordinates = f.geometry.coordinates.map((r) => smooth(r));
+    f.geometry.coordinates = f.geometry.coordinates.map((r) => smooth(r, 1));
   }
-  for (const item of [...geo.lakes, ...geo.terrain]) {
-    item.ring = smooth(item.ring);
-  }
+  for (const t of geo.terrain) t.ring = smooth(t.ring);
   for (const r of geo.rivers) r.line = smooth(r.line, 2, false);
+
+  // Island nations take the whole island their cities stand on, and their
+  // cities do not claim mainland territory.
+  const islandNations = new Set(nations.filter((n) => n.island)
+    .map((n) => n.id));
+  for (const f of land.features) {
+    if (f.properties.id === "mainland") continue;
+    const owner = cities.find((c) => islandNations.has(c.nation)
+      && pointInGeometry(c.at, f.geometry));
+    if (owner) f.properties.nation = owner.nation;
+  }
+  for (const n of nations) {
+    if (n.island) continue;
+    n.anchors = [...n.anchors,
+      ...cities.filter((c) => c.nation === n.id).map((c) => c.at)];
+  }
+
+  const lakes = traced.lakes.map((ring, i) => ({
+    id: `lake-${i + 1}`, geometry: polygonFromRing(smooth(ring, 1)),
+  }));
+  const lakeLabels = nameShapes(lakes, geo.lakes);
+  const terrainFeatures = [
+    ...traced.mountains.map((ring, i) => ({ id: `mountains-${i + 1}`,
+      kind: "mountains", geometry: polygonFromRing(smooth(ring, 1)) })),
+    ...traced.forests.map((ring, i) => ({ id: `forest-${i + 1}`,
+      kind: "forest", geometry: polygonFromRing(smooth(ring, 1)) })),
+    ...geo.terrain.map((t) => ({ id: t.id, kind: t.kind, name: t.name,
+      label: ringCentroid(t.ring),
+      geometry: clipToLand(polygonFromRing(t.ring),
+        land.features.map((f) => f.geometry)) })),
+  ].filter((t) => t.geometry);
+  const terrainLabels = ["mountains", "forest"].flatMap((kind) =>
+    nameShapes(terrainFeatures.filter((t) => t.kind === kind),
+      geo.terrainNames.filter((n) => n.kind === kind)));
 
   const tmp = `${target}.tmp`;
   rmSync(tmp, { force: true });
@@ -107,10 +167,7 @@ export async function seed(target = DB_PATH) {
 
   const nationNames = new Map(nations.map((n) => [n.id, n.name]));
   const cityMap = new Map(cities.map((c) => [c.id, c]));
-  const terrainFeatures = geo.terrain.map((t) => ({
-    ...t, geometry: polygonFromRing(t.ring),
-  }));
-  const lakeGeometries = geo.lakes.map((l) => polygonFromRing(l.ring));
+  const lakeGeometries = lakes.map((l) => l.geometry);
   const landGeometries = land.features.map((f) => f.geometry);
 
   const run = db.transaction(() => {
@@ -150,23 +207,34 @@ export async function seed(target = DB_PATH) {
       });
     }
 
+    // Seas are named places on the open water: points with labels.
     for (const s of geo.seas) {
       addFeature({
         id: `sea:${s.id}`, layer: "seas", kind: "sea", name: s.name,
-        geometry: polygonFromRing(s.ring), label: s.label,
+        geometry: { type: "Point", coordinates: s.at }, label: s.at,
       });
     }
-    for (const l of geo.lakes) {
+    for (const l of lakes) {
       addFeature({
         id: `lake:${l.id}`, layer: "lakes", kind: "lake", name: l.name,
-        geometry: polygonFromRing(l.ring), label: l.label,
+        geometry: l.geometry, label: l.label,
       });
     }
     for (const t of terrainFeatures) {
       addFeature({
         id: `terrain:${t.id}`, layer: "terrain", kind: t.kind, name: t.name,
-        geometry: t.geometry, label: ringCentroid(t.geometry.coordinates[0]),
+        geometry: t.geometry, label: t.label,
       });
+    }
+    for (const [layer, list] of [["lakes", lakeLabels],
+      ["terrain", terrainLabels]]) {
+      for (const n of list) {
+        addFeature({
+          id: `${layer}:label-${n.name.toLowerCase().replace(/[^a-z0-9]+/g, "")}`,
+          layer, kind: n.kind ?? "lake", name: n.name,
+          geometry: { type: "Point", coordinates: n.at }, label: n.at,
+        });
+      }
     }
     for (const r of geo.rivers) {
       addFeature({
@@ -195,8 +263,19 @@ export async function seed(target = DB_PATH) {
       ...routes.ways.map(([a, b, kind, via]) => ({ a, b, kind, via })),
       ...routes.rail.map(([a, b, via]) => ({ a, b, kind: "rail", via })),
     ];
+    const travelGrid = buildTravelGrid(landGeometries, lakeGeometries,
+      terrainFeatures);
+    let unrouted = 0;
     for (const w of ways) {
-      const points = wayPoints(cityMap, w.a, w.b, w.via);
+      let points = routeWay(travelGrid, cityMap.get(w.a).at,
+        cityMap.get(w.b).at, w.kind === "ferry" ? "sea" : w.kind);
+      if (!points) {
+        unrouted++;
+        log.warn("No path for way; drawing it straight", {
+          from: w.a, to: w.b, kind: w.kind,
+        });
+        points = wayPoints(cityMap, w.a, w.b, w.via);
+      }
       const miles = Math.round(polylineLength(points) * 10) / 10;
       const terrain = w.kind === "ferry"
         ? { sea: miles }
@@ -223,6 +302,7 @@ export async function seed(target = DB_PATH) {
       });
     }
 
+    log.info("Ways routed", { ways: ways.length, unrouted });
     db.prepare("INSERT INTO meta (key, value) VALUES ($k, $v)")
       .run({ k: "seeded_at", v: new Date().toISOString() });
   });

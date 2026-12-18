@@ -192,3 +192,28 @@ the plan made while building:
   (a third of speed); roads take away half of any terrain penalty.
 - The `data/underlay.json` image is optional; `/api/underlay` answers 204
   when none is configured.
+
+## Geography from reference maps (2026-12-18)
+
+The user added three reference maps to `assets/`. `map2.jpg` (1920 x 2716,
+clearest labels) is the main reference; `map1.jpg` and `map3.webp` (Remaster
+names) were used to check names and borders.
+
+- The map frame changed to 2400 x 3400 miles: one map2 pixel is 1.25 miles.
+- `scripts/trace-map.js` (`bun run trace`, needs ImageMagick) classifies
+  map2's pixels and traces coastlines (76 landmasses), lakes (16), forests and
+  mountain ranges into `data/geo/land.geojson` and `data/geo/traced.json`.
+  Land touching the image edge is pushed 1500 miles past it; narrow water
+  channels at the edge are closed first, so a landlocked lake stays a lake.
+- 137 cities, 45 nations with Remaster names, named mountain ranges, forests,
+  lakes, seas, rivers and hand-drawn deserts, swamps and hills were read off
+  the maps by hand. Names attach to the traced shape their label point falls
+  in; a name that falls in an already-named shape becomes a label point.
+- Seas are label points over one water plane, not polygons.
+- Island nations (Absalom, Hermea, Mediogalti, Jalmeray) own their islands;
+  other nations are Voronoi cells of their cities plus extra anchors.
+- Roads, rail and sea lanes (221 in all) are laid out by A* over a 5-mile
+  terrain grid built from the traced shapes; sea lanes are then pulled
+  straight wherever they have a clear line of sight.
+- The images are references only: they are not served, embedded or set as
+  the underlay.

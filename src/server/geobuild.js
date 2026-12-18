@@ -5,6 +5,7 @@ import { Delaunay } from "d3-delaunay";
 import polygonClipping from "polygon-clipping";
 import {
   MAP_HEIGHT, MAP_WIDTH, pointInGeometry, polylineLength, samplePolyline,
+  smooth,
 } from "../shared/geo.js";
 import { TERRAIN_KINDS } from "./travel.js";
 
@@ -29,9 +30,11 @@ function asMultiPolygon(geometry) {
 // Nations: the union of the Voronoi cells of each nation's anchors, clipped
 // to the mainland. Island nations take their whole island instead.
 export function buildNations(nations, landFeatures) {
+  // Every landmass not owned outright by an island nation, as one
+  // MultiPolygon (the landmasses do not overlap).
   const mainland = landFeatures
     .filter((f) => !f.properties.nation)
-    .map((f) => asMultiPolygon(f.geometry));
+    .flatMap((f) => asMultiPolygon(f.geometry));
   const islands = landFeatures.filter((f) => f.properties.nation);
 
   const anchors = [];
@@ -40,8 +43,8 @@ export function buildNations(nations, landFeatures) {
   }
   const delaunay = Delaunay.from(anchors.map((a) => a.at));
   // Land runs on past the edge of the map, so the cells do too.
-  const voronoi = delaunay.voronoi([-800, -800, MAP_WIDTH + 1400,
-    MAP_HEIGHT + 800]);
+  const voronoi = delaunay.voronoi([-1700, -1700, MAP_WIDTH + 1700,
+    MAP_HEIGHT + 1700]);
 
   const cells = new Map();
   anchors.forEach((a, i) => {
@@ -65,7 +68,7 @@ export function buildNations(nations, landFeatures) {
     const own = cells.get(n.id);
     if (own && mainland.length) {
       const territory = polygonClipping.union(...own);
-      parts = polygonClipping.intersection(territory, ...mainland);
+      parts = polygonClipping.intersection(territory, mainland);
     }
     for (const island of islands) {
       if (island.properties.nation === n.id) {
@@ -122,8 +125,16 @@ export function terrainMix(points, terrainFeatures, step = SAMPLE_STEP_MILES) {
 }
 
 // Share of a polyline's samples that fall on land (and not in a lake).
+// Share of a way that runs over land. The first and last few miles are left
+// out: ports stand on the shore, where the smoothed coast may put them just
+// off it.
+const SHORE_MILES = 10;
+
 export function landShare(points, landGeometries, lakeGeometries) {
-  const samples = samplePolyline(points, SAMPLE_STEP_MILES);
+  const a = points[0], b = points[points.length - 1];
+  const samples = samplePolyline(points, SAMPLE_STEP_MILES).filter((s) =>
+    Math.hypot(s.at[0] - a[0], s.at[1] - a[1]) > SHORE_MILES
+    && Math.hypot(s.at[0] - b[0], s.at[1] - b[1]) > SHORE_MILES);
   if (!samples.length) return 1;
   let onLand = 0;
   for (const s of samples) {
@@ -142,3 +153,262 @@ export function wayPoints(cities, from, to, via = []) {
 }
 
 export { polylineLength };
+
+// ---- Routing ways over a terrain grid -------------------------------------
+// Roads, railways and sea lanes are laid out by A* over a grid of square
+// cells, so they follow the land (or the water) instead of cutting across
+// it, and prefer easy ground.
+
+const CELL_MILES = 5;
+const KIND_CODE = { plains: 1, desert: 2, hills: 3, forest: 4, swamp: 5,
+  mountains: 6 };
+const WATER = 0;
+const LAKESHORE = 7;
+const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1],
+  [-1, 1], [-1, -1]];
+
+// Cost of crossing one cell, by terrain code, for each kind of way.
+const STEP_COST = {
+  road: [Infinity, 1, 1.4, 1.8, 1.8, 2.5, 3.5, 3],
+  rail: [Infinity, 1, 1.3, 2.5, 1.5, 3, 6, 3],
+  sea: [1, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity,
+    Infinity],
+};
+
+function ringsOf(geometry) {
+  if (geometry.type === "Polygon") return geometry.coordinates;
+  return geometry.coordinates.flat();
+}
+
+// Even-odd scanline fill of polygons into a grid of cells.
+export function rasterize(geometries, cols, rows, cell, value, grid) {
+  for (const geometry of geometries) {
+    const rings = ringsOf(geometry);
+    for (let r = 0; r < rows; r++) {
+      const y = (r + 0.5) * cell;
+      const xs = [];
+      for (const ring of rings) {
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const [x1, y1] = ring[i], [x2, y2] = ring[j];
+          if ((y1 > y) !== (y2 > y)) {
+            xs.push(x1 + ((y - y1) * (x2 - x1)) / (y2 - y1));
+          }
+        }
+      }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const c0 = Math.max(0, Math.ceil(xs[k] / cell - 0.5));
+        const c1 = Math.min(cols - 1, Math.floor(xs[k + 1] / cell - 0.5));
+        for (let c = c0; c <= c1; c++) grid[r * cols + c] = value;
+      }
+    }
+  }
+}
+
+export function buildTravelGrid(landGeometries, lakeGeometries, terrain,
+  width = MAP_WIDTH, height = MAP_HEIGHT, cell = CELL_MILES) {
+  const cols = Math.ceil(width / cell);
+  const rows = Math.ceil(height / cell);
+  const grid = new Uint8Array(cols * rows); // 0 = water
+  rasterize(landGeometries, cols, rows, cell, KIND_CODE.plains, grid);
+  // Lower-priority terrain first, so higher priority overwrites it.
+  for (const kind of [...TERRAIN_KINDS].reverse()) {
+    if (kind === "plains") continue;
+    const shapes = terrain.filter((t) => t.kind === kind).map((t) => t.geometry);
+    const layer = new Uint8Array(cols * rows);
+    rasterize(shapes, cols, rows, cell, KIND_CODE[kind], layer);
+    for (let i = 0; i < grid.length; i++) {
+      if (layer[i] && grid[i] !== WATER) grid[i] = layer[i];
+    }
+  }
+  // Lakes are water; the land cells beside them cost more, which keeps
+  // roads from shaving their shores.
+  const lakes = new Uint8Array(cols * rows);
+  rasterize(lakeGeometries, cols, rows, cell, 1, lakes);
+  for (let i = 0; i < grid.length; i++) {
+    if (!lakes[i]) continue;
+    grid[i] = WATER;
+    const c = i % cols, r = (i / cols) | 0;
+    for (const [dc, dr] of NEIGHBOURS) {
+      const n = (r + dr) * cols + c + dc;
+      if (c + dc < 0 || c + dc >= cols || r + dr < 0 || r + dr >= rows) continue;
+      if (!lakes[n] && grid[n] !== WATER) grid[n] = LAKESHORE;
+    }
+  }
+  return { grid, cols, rows, cell };
+}
+
+class MinHeap {
+  constructor() { this.keys = []; this.vals = []; }
+  get size() { return this.keys.length; }
+  push(k, v) {
+    const ks = this.keys, vs = this.vals;
+    ks.push(k); vs.push(v);
+    let i = ks.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (ks[p] <= ks[i]) break;
+      [ks[p], ks[i]] = [ks[i], ks[p]];
+      [vs[p], vs[i]] = [vs[i], vs[p]];
+      i = p;
+    }
+  }
+  pop() {
+    const ks = this.keys, vs = this.vals;
+    const top = vs[0];
+    const lk = ks.pop(), lv = vs.pop();
+    if (ks.length) {
+      ks[0] = lk; vs[0] = lv;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < ks.length && ks[l] < ks[m]) m = l;
+        if (r < ks.length && ks[r] < ks[m]) m = r;
+        if (m === i) break;
+        [ks[m], ks[i]] = [ks[i], ks[m]];
+        [vs[m], vs[i]] = [vs[i], vs[m]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+// The passable cell nearest to a point, searching outward a few cells.
+function snap(tg, point, costs, reach = 8) {
+  const { cols, rows, cell, grid } = tg;
+  const c0 = Math.min(cols - 1, Math.max(0, Math.floor(point[0] / cell)));
+  const r0 = Math.min(rows - 1, Math.max(0, Math.floor(point[1] / cell)));
+  for (let rad = 0; rad <= reach; rad++) {
+    let best = -1, bestD = Infinity;
+    for (let dr = -rad; dr <= rad; dr++) {
+      for (let dc = -rad; dc <= rad; dc++) {
+        if (Math.max(Math.abs(dr), Math.abs(dc)) !== rad) continue;
+        const r = r0 + dr, c = c0 + dc;
+        if (r < 0 || c < 0 || r >= rows || c >= cols) continue;
+        if (costs[grid[r * cols + c]] === Infinity) continue;
+        const d = dr * dr + dc * dc;
+        if (d < bestD) { bestD = d; best = r * cols + c; }
+      }
+    }
+    if (best >= 0) return best;
+  }
+  return -1;
+}
+
+// A* from one point to another over cells passable for `kind` (road and
+// trail share the road costs). Returns the path in miles, or null.
+export function routeWay(tg, from, to, kind) {
+  const costs = STEP_COST[kind === "trail" ? "road" : kind];
+  const { grid, cols, rows, cell } = tg;
+  // Ports may stand a little way up a river from open water.
+  const reach = kind === "sea" ? 20 : 8;
+  const start = snap(tg, from, costs, reach);
+  const goal = snap(tg, to, costs, reach);
+  if (start < 0 || goal < 0) return null;
+  const gc = goal % cols, gr = (goal / cols) | 0;
+  const minCost = Math.min(...costs);
+  const h = (i) => Math.hypot(i % cols - gc, ((i / cols) | 0) - gr) * minCost;
+  const g = new Float64Array(cols * rows).fill(Infinity);
+  const came = new Int32Array(cols * rows).fill(-1);
+  const open = new MinHeap();
+  g[start] = 0;
+  open.push(h(start), start);
+  while (open.size) {
+    const cur = open.pop();
+    if (cur === goal) break;
+    const cc = cur % cols, cr = (cur / cols) | 0;
+    for (const [dc, dr] of NEIGHBOURS) {
+      const c = cc + dc, r = cr + dr;
+      if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+      const n = r * cols + c;
+      const step = costs[grid[n]];
+      if (step === Infinity) continue;
+      // No slipping diagonally between two cells that cannot be crossed.
+      if (dc && dr && (costs[grid[cr * cols + c]] === Infinity
+        || costs[grid[r * cols + cc]] === Infinity)) continue;
+      const ng = g[cur] + step * (dc && dr ? Math.SQRT2 : 1);
+      if (ng < g[n]) {
+        g[n] = ng;
+        came[n] = cur;
+        open.push(ng + h(n), n);
+      }
+    }
+  }
+  if (start !== goal && came[goal] === -1) return null;
+  const cells = [];
+  for (let i = goal; i !== -1; i = i === start ? -1 : came[i]) cells.push(i);
+  cells.reverse();
+  const mid = cells.map((i) => [(i % cols + 0.5) * cell,
+    (((i / cols) | 0) + 0.5) * cell]);
+  // Open water costs the same everywhere, so a sea lane can run straight
+  // wherever it has a clear line of sight; on land the cell costs matter
+  // and the path is only simplified.
+  const simple = kind === "sea"
+    ? pullString(tg, mid, costs)
+    : simplifyLine(mid, cell * 0.4);
+  return smooth([from, ...simple.slice(1, -1), to], kind === "sea" ? 2 : 1,
+    false);
+}
+
+// True when every cell on the segment a-b can be crossed.
+function clearLine(tg, a, b, costs) {
+  const { grid, cols, cell } = tg;
+  const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (cell / 3));
+  for (let i = 0; i <= steps; i++) {
+    const x = a[0] + ((b[0] - a[0]) * i) / steps;
+    const y = a[1] + ((b[1] - a[1]) * i) / steps;
+    const c = Math.floor(x / cell), r = Math.floor(y / cell);
+    if (costs[grid[r * cols + c]] === Infinity) return false;
+  }
+  return true;
+}
+
+// Keeps only the points needed to go from start to end in straight runs
+// that stay on crossable cells.
+function pullString(tg, points, costs) {
+  const out = [points[0]];
+  let i = 0;
+  while (i < points.length - 1) {
+    let j = points.length - 1;
+    while (j > i + 1 && !clearLine(tg, points[i], points[j], costs)) j--;
+    out.push(points[j]);
+    i = j;
+  }
+  return out;
+}
+
+// Douglas-Peucker for an open line.
+export function simplifyLine(points, tolerance) {
+  if (points.length < 3) return points;
+  const keep = new Uint8Array(points.length);
+  keep[0] = keep[points.length - 1] = 1;
+  const stack = [[0, points.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    const [ax, ay] = points[a], [bx, by] = points[b];
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    let maxD = 0, idx = -1;
+    for (let i = a + 1; i < b; i++) {
+      const [px, py] = points[i];
+      const d = Math.abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / len;
+      if (d > maxD) { maxD = d; idx = i; }
+    }
+    if (maxD > tolerance && idx > 0) {
+      keep[idx] = 1;
+      stack.push([a, idx], [idx, b]);
+    }
+  }
+  return points.filter((_, i) => keep[i]);
+}
+
+// A hand-drawn area cut to the coastline, so it never spills into the sea.
+export function clipToLand(geometry, landGeometries) {
+  const land = landGeometries.flatMap(asMultiPolygon);
+  const parts = polygonClipping.intersection(asMultiPolygon(geometry), land);
+  if (!parts.length) return null;
+  return parts.length === 1
+    ? { type: "Polygon", coordinates: parts[0] }
+    : { type: "MultiPolygon", coordinates: parts };
+}

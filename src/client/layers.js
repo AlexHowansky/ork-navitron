@@ -6,7 +6,9 @@ import L from "leaflet";
 import { getJson } from "./api.js";
 import { $, h, icon } from "./dom.js";
 import { log } from "./log.js";
-import { boundsOf, coordsToLatLng, toLatLng } from "./map.js";
+import {
+  MAP_HEIGHT, MAP_WIDTH, boundsOf, coordsToLatLng, toLatLng,
+} from "./map.js";
 
 const TERRAIN_NOTES = {
   mountains: "Mountains: greater difficult terrain, a third of normal speed "
@@ -21,6 +23,12 @@ const RANK_LABEL = { capital: "Capital city", major: "Major city",
   town: "Town" };
 const WAY_LABEL = { road: "Road", trail: "Trail", ferry: "Sea crossing",
   rail: "Railway" };
+
+const SEA_MARGIN = 2000;
+
+// Features that carry a name and a place for it.
+const named = (collection) => collection.features
+  .filter((f) => f.properties.name && f.properties.label);
 
 function label(text, at, kind) {
   return L.marker(toLatLng(at), {
@@ -50,20 +58,38 @@ export async function loadLayers(map, { onCityAction }) {
   ));
   const index = new Map();
 
+  // Shapes only: named points (seas, and names of ranges and lakes that
+  // run together with another) are shown as labels alone.
   const geo = (collection, pane, style, popup) =>
     L.geoJSON(collection, {
       pane,
       coordsToLatLng,
       style,
+      filter: (feature) => feature.geometry.type !== "Point",
       onEachFeature: (feature, layer) => {
         if (popup) layer.bindPopup(() => popup(feature), { maxWidth: 320 });
         index.set(feature.properties.id, { feature, layer });
       },
     });
 
+  // Open water everywhere, with the land drawn over it. The land runs on
+  // past the map's edges, so the water does too.
+  const sea = L.rectangle(L.latLngBounds(
+    toLatLng([-SEA_MARGIN, MAP_HEIGHT + SEA_MARGIN]),
+    toLatLng([MAP_WIDTH + SEA_MARGIN, -SEA_MARGIN])), {
+    pane: "seas", className: "map-sea", interactive: false,
+  });
+  for (const f of data.seas.features) {
+    index.set(f.properties.id, { feature: f, layer: null });
+  }
+  for (const f of [...data.lakes.features, ...data.terrain.features]) {
+    if (f.geometry.type === "Point") {
+      index.set(f.properties.id, { feature: f, layer: null });
+    }
+  }
+
   const base = L.layerGroup([
-    geo(data.seas, "seas", () => ({ className: "map-sea" }),
-      (f) => popupBody(f.properties.name, "Sea")),
+    sea,
     geo(data.land, "land", () => ({ className: "map-land" })),
     geo(data.lakes, "water", () => ({ className: "map-lake" }),
       (f) => popupBody(f.properties.name, "Lake")),
@@ -114,11 +140,11 @@ export async function loadLayers(map, { onCityAction }) {
       h("p", {}, TERRAIN_NOTES[f.properties.kind] ?? ""))),
     geo(data.rivers, "water", () => ({ className: "map-river" }),
       (f) => popupBody(f.properties.name, "River")),
-    ...data.terrain.features.map((f) =>
+    ...named(data.terrain).map((f) =>
       label(f.properties.name, f.properties.label, "label-terrain")),
-    ...data.seas.features.map((f) =>
+    ...named(data.seas).map((f) =>
       label(f.properties.name, f.properties.label, "label-sea")),
-    ...data.lakes.features.map((f) =>
+    ...named(data.lakes).map((f) =>
       label(f.properties.name, f.properties.label, "label-lake")),
   ]).addTo(map);
 
@@ -172,9 +198,12 @@ async function initUnderlay(map) {
 export function focusFeature(map, index, result) {
   const entry = index.get(result.id);
   const [x0, y0, x1, y1] = result.bounds;
-  if (x0 === x1 && y0 === y1) map.flyTo(toLatLng([x0, y0]), 0.5);
+  // A named point that is not a city (a sea, say) is a wide place: frame it
+  // from further out.
+  const pointZoom = result.layer === "cities" ? 0.5 : -1;
+  if (x0 === x1 && y0 === y1) map.flyTo(toLatLng([x0, y0]), pointZoom);
   else map.flyToBounds(boundsOf(result.bounds).pad(0.1), { maxZoom: 1 });
-  if (entry) {
+  if (entry?.layer) {
     map.once("moveend", () => {
       const at = result.label ? toLatLng(result.label) : undefined;
       entry.layer.openPopup(at);

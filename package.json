@@ -7,6 +7,7 @@
     "dev": "bun --hot src/server/index.js",
     "start": "NODE_ENV=production bun src/server/index.js",
     "seed": "bun src/server/seed.js",
+    "trace": "bun scripts/trace-map.js",
     "test": "LOG_LEVEL=error bun test"
   },
   "dependencies": {

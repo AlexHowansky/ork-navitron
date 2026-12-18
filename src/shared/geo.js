@@ -1,8 +1,8 @@
 // Planar geometry helpers. Coordinates are [x, y] in miles, with x east and
 // y south from the north-west corner of the map.
 
-export const MAP_WIDTH = 4000;
-export const MAP_HEIGHT = 3600;
+export const MAP_WIDTH = 2400;
+export const MAP_HEIGHT = 3400;
 
 export function distance(a, b) {
   return Math.hypot(b[0] - a[0], b[1] - a[1]);

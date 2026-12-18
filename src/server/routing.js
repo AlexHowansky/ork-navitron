@@ -57,7 +57,9 @@ export function buildGraph(nodes, edges) {
   return { nodes: byId, adjacency };
 }
 
-export function findRoute(graph, fromId, toId, mode) {
+// avoidWater leaves out sea crossings, so the route stays on land.
+export function findRoute(graph, fromId, toId, mode, { avoidWater = false }
+  = {}) {
   if (!MODES[mode]) throw new RouteError("Choose walking, horseback or train.");
   const from = graph.nodes.get(fromId);
   const to = graph.nodes.get(toId);
@@ -81,6 +83,7 @@ export function findRoute(graph, fromId, toId, mode) {
     if (cur.id === toId) break;
     if (cur.g > best.get(cur.id)) continue;
     for (const link of graph.adjacency.get(cur.id)) {
+      if (avoidWater && link.edge.kind === "ferry") continue;
       const time = legTime(mode, link.edge.kind, link.edge.terrain);
       if (!time) continue;
       const g = cur.g + time.days;
@@ -94,7 +97,9 @@ export function findRoute(graph, fromId, toId, mode) {
 
   if (!came.has(toId)) {
     throw new RouteError(`There is no ${MODES[mode].label.toLowerCase()} `
-      + `route from ${from.name} to ${to.name}.`, 404);
+      + `route from ${from.name} to ${to.name}`
+      + (avoidWater ? " that stays on land. Allow water travel to sail "
+        + "there." : "."), 404);
   }
 
   const legs = [];
@@ -115,7 +120,7 @@ export function findRoute(graph, fromId, toId, mode) {
     });
     id = step.from;
   }
-  return summarise(mode, from, to, legs);
+  return { ...summarise(mode, from, to, legs), avoidWater };
 }
 
 // Joins consecutive legs travelled the same way into itinerary steps and
