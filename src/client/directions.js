@@ -13,6 +13,18 @@ const MEANS_ICON = { walk: "person-walking", horse: "horse", train: "train",
   ship: "ship" };
 const TERRAIN_LABEL = { plains: "Open land", hills: "Hills", forest: "Forest",
   desert: "Desert", swamp: "Swamp", mountains: "Mountains", sea: "Sea" };
+// What a change of travel at a stop means, in words.
+const CHANGE_TEXT = { ship: "take ship", train: "board the train",
+  horse: "ride on", walk: "walk on" };
+
+// "Almas", "Almas and Cassomir", "Ostenso (take ship), Absalom and Oppara".
+export function describeStops(stops) {
+  const names = stops.map((s) => (s.change && CHANGE_TEXT[s.change]
+    ? `${s.name} (${CHANGE_TEXT[s.change]})` : s.name));
+  if (names.length < 2) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
 const RANK_ORDER = { capital: 0, major: 1, town: 2 };
 const NARROW = "w-[24rem]";
 const WIDE = "w-[42rem]";
@@ -117,6 +129,10 @@ export function initDirections(map, { selectTab }) {
           h("p", { class: "text-sm text-base-content/70" },
             `${route.modeLabel}: ${route.from.name} to ${route.to.name}`
             + (route.avoidWater ? ", over land" : "")),
+          route.stops?.length
+            ? h("p", { class: "text-sm" }, "Via ",
+              h("span", { class: "font-semibold" }, describeStops(route.stops)))
+            : null,
           h("p", { class: "text-2xl font-bold" }, formatDays(route.days)),
           h("p", { class: "text-sm" },
             `${Math.round(route.miles)} miles, ${formatHours(route.hours)} `

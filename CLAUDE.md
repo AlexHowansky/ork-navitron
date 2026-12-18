@@ -67,17 +67,23 @@ order:
   selected travel mode, distance, and terrain.
   An "Avoid water travel" checkbox, unchecked by default, keeps the route
   off ships; when no route stays on land, say so plainly.
+  The route's description names its stops along the way: the capitals and
+  major cities it passes, and the places where the travel changes (for
+  example "Via Augustana (take ship) and Absalom").
 
 ## Implementation decisions
 
 These were agreed while building the first version; see PLAN.md for detail.
 
 * Scope is the Inner Sea region (Avistan and northern Garund). Reference maps
-  the user supplied are in `assets/`; `assets/map2.jpg` is the main one.
-  They are used only as references and are never served or shown by the app.
-  A raster image the user has rights to can be shown underneath: put it in
-  `data/underlay/` and describe it in `data/underlay.json` as
+  the user supplied are in `assets/`; `assets/map2.jpg` is the main one for
+  tracing. A raster image can be shown under the vectors as a layer the user
+  toggles ("Reference image", off by default): put it in `data/underlay/`
+  and describe it in `data/underlay.json` as
   `{ "image": "map.jpg", "bounds": [[x0, y0], [x1, y1]], "opacity": 0.6 }`.
+  That layer shows `assets/map1.jpg`, cropped to its drawn area (y 226-3362
+  px) and placed at bounds `[[28, -1], [2404, 3398]]`, found by matching its
+  water to the traced coast. Both files are local and kept out of git.
 
 * `bun run trace` (needs ImageMagick) traces coastlines, lakes, forests and
   mountains from `assets/map2.jpg` into `data/geo/land.geojson` and

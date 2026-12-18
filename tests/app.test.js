@@ -157,3 +157,21 @@ describe("avoid water travel", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("stops along the way", () => {
+  const stopsOf = async (avoid) => (await (await get(
+    `/api/route?from=elidir&to=oppara&mode=horse&avoidWater=${avoid}`,
+  )).json()).stops;
+
+  test("by sea the route calls at Absalom", async () => {
+    const stops = await stopsOf(0);
+    expect(stops.map((s) => s.id)).toContain("absalom");
+    expect(stops.some((s) => s.change === "ship")).toBe(true);
+  });
+
+  test("over land the route passes through Almas", async () => {
+    const stops = await stopsOf(1);
+    expect(stops.map((s) => s.id)).toContain("almas");
+    expect(stops.map((s) => s.id)).not.toContain("absalom");
+  });
+});

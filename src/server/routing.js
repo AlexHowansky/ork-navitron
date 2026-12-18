@@ -110,6 +110,8 @@ export function findRoute(graph, fromId, toId, mode, { avoidWater = false }
     legs.unshift({
       from: graph.nodes.get(step.from).name,
       to: graph.nodes.get(id).name,
+      toId: id,
+      toRank: graph.nodes.get(id).rank,
       way: edge.kind,
       means: step.time.means,
       miles: edge.miles,
@@ -140,6 +142,20 @@ export function summarise(mode, from, to, legs) {
       steps.push({ ...leg, via: [], ways: new Set([leg.way]) });
     }
   }
+  // Stops worth naming in the route's description: the cities passed that
+  // are capitals or major cities, and the places where the way of
+  // travelling changes (boarding a ship, leaving the train).
+  const stops = [];
+  for (let i = 0; i < legs.length - 1; i++) {
+    const leg = legs[i];
+    const change = leg.means !== legs[i + 1].means;
+    const notable = leg.toRank === "capital" || leg.toRank === "major";
+    if (change || notable) {
+      stops.push({ id: leg.toId, name: leg.to,
+        change: change ? legs[i + 1].means : null });
+    }
+  }
+
   const terrain = {};
   for (const leg of legs) {
     for (const [k, v] of Object.entries(leg.terrain)) {
@@ -157,6 +173,7 @@ export function summarise(mode, from, to, legs) {
     hours: round(legs.reduce((s, l) => s + l.hours, 0)),
     days: round(legs.reduce((s, l) => s + l.days, 0)),
     terrain,
+    stops,
     steps: steps.map((s) => ({
       from: s.from,
       to: s.to,

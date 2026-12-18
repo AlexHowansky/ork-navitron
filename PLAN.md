@@ -215,5 +215,7 @@ names) were used to check names and borders.
 - Roads, rail and sea lanes (221 in all) are laid out by A* over a 5-mile
   terrain grid built from the traced shapes; sea lanes are then pulled
   straight wherever they have a clear line of sight.
-- The images are references only: they are not served, embedded or set as
-  the underlay.
+- At the user's request `assets/map1.jpg` is the toggleable image layer:
+  cropped of its frame into `data/underlay/map1.jpg` and placed by fitting
+  its water to the traced coast (97% agreement): x = 0.99 px + 28,
+  y = 1.084 px - 246 miles. Bounds are in `data/underlay.json`.
