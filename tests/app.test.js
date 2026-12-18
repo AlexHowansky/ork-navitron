@@ -17,7 +17,7 @@ const get = (path, init) =>
   app.handle(new Request(`http://test${path}`, init));
 
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "golarion-test-"));
+  dir = mkdtempSync(join(tmpdir(), "navitron-test-"));
   const dbPath = join(dir, "test.sqlite");
   await seed(dbPath);
   writeFileSync(join(dir, "index.html"), "<!DOCTYPE html><title>t</title>");
@@ -173,5 +173,47 @@ describe("stops along the way", () => {
     const stops = await stopsOf(1);
     expect(stops.map((s) => s.id)).toContain("almas");
     expect(stops.map((s) => s.id)).not.toContain("absalom");
+  });
+});
+
+describe("day by day", () => {
+  const route = async (query) => get(`/api/route?from=elidir&to=oppara&${query}`);
+
+  test("days are chunks of the chosen hours, ending in towns or camps",
+    async () => {
+      const r = await (await route("mode=horse&avoidWater=1&hours=8")).json();
+      expect(r.travelHours).toBe(8);
+      const travel = r.itinerary.filter((e) => e.type === "travel");
+      for (const e of travel) expect(e.hours).toBeLessThanOrEqual(8);
+      expect(travel.at(-1).stop.kind).toBe("arrive");
+      const camps = travel.filter((e) => e.stop.kind === "camp");
+      expect(camps.length).toBeGreaterThan(0);
+      for (const c of camps) expect(c.stop.at).toHaveLength(2);
+      // Days are numbered without gaps.
+      r.itinerary.forEach((e, i) => {
+        if (i) expect(e.firstDay).toBeGreaterThanOrEqual(r.itinerary[i - 1].lastDay);
+      });
+    });
+
+  test("longer days mean fewer of them", async () => {
+    const short = await (await route("mode=walk&avoidWater=1&hours=6")).json();
+    const long = await (await route("mode=walk&avoidWater=1&hours=10")).json();
+    expect(long.days).toBeLessThan(short.days);
+  });
+
+  test("a sea voyage is one entry", async () => {
+    const r = await (await route("mode=horse&avoidWater=0&hours=8")).json();
+    const voyages = r.itinerary.filter((e) => e.type === "voyage");
+    expect(voyages.map((v) => v.means)).toEqual(["ship"]);
+    const before = r.itinerary[r.itinerary.indexOf(voyages[0]) - 1];
+    expect(before.stop).toMatchObject({ kind: "board", change: "ship" });
+  });
+
+  test("hours outside 1 to 16 are refused", async () => {
+    for (const h of ["0", "17", "8.5", "x"]) {
+      const res = await route(`mode=horse&hours=${h}`);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(/hours of travel a day/);
+    }
   });
 });

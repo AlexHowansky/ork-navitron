@@ -19,6 +19,16 @@ export const MEANS = {
   train: { label: "Train", mph: 30, hoursPerDay: 16 },
 };
 
+// Hours spent walking or riding each day: the traveller chooses, 8 is the
+// Pathfinder norm. Ships and trains keep their own hours.
+export const TRAVEL_HOURS = { min: 1, max: 16, default: 8 };
+
+// Hours a day that a means of travel is on the move.
+export function dailyHours(means, travelHours = TRAVEL_HOURS.default) {
+  return means === "walk" || means === "horse"
+    ? travelHours : MEANS[means].hoursPerDay;
+}
+
 export const TERRAIN_KINDS = [
   "mountains", "swamp", "forest", "desert", "hills", "plains",
 ];
@@ -64,10 +74,12 @@ export function meansFor(mode, wayKind) {
 }
 
 // Time to travel one way. `terrain` maps a terrain kind to miles.
-export function legTime(mode, wayKind, terrain) {
+export function legTime(mode, wayKind, terrain,
+  travelHours = TRAVEL_HOURS.default) {
   const means = meansFor(mode, wayKind);
   if (!means) return null;
-  const { mph, hoursPerDay } = MEANS[means];
+  const { mph } = MEANS[means];
+  const hoursPerDay = dailyHours(means, travelHours);
   let hours = 0;
   let miles = 0;
   for (const [kind, len] of Object.entries(terrain)) {
@@ -80,9 +92,10 @@ export function legTime(mode, wayKind, terrain) {
 
 // The most miles any means available to a mode could cover in a day: used
 // as the A* heuristic, so it must never overestimate.
-export function bestMilesPerDay(mode) {
+export function bestMilesPerDay(mode, travelHours = TRAVEL_HOURS.default) {
   const m = MODES[mode];
-  const options = [MEANS[m.land], MEANS.ship];
-  if (m.rail) options.push(MEANS.train);
-  return Math.max(...options.map((o) => o.mph * o.hoursPerDay));
+  const options = [m.land, "ship"];
+  if (m.rail) options.push("train");
+  return Math.max(...options.map((o) =>
+    MEANS[o].mph * dailyHours(o, travelHours)));
 }

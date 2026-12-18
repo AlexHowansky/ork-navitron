@@ -9,6 +9,8 @@ import { log } from "./log.js";
 import { coordsToLatLng, homePadding, toLatLng } from "./map.js";
 import { showError } from "./toast.js";
 
+const MEANS_LABEL = { walk: "Walk", horse: "Ride", ship: "Sail",
+  train: "Train" };
 const MEANS_ICON = { walk: "person-walking", horse: "horse", train: "train",
   ship: "ship" };
 const TERRAIN_LABEL = { plains: "Open land", hills: "Hills", forest: "Forest",
@@ -24,6 +26,25 @@ export function describeStops(stops) {
   if (names.length < 2) return names.join("");
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
+
+// Where a travel day ends, in words, and the icon for it.
+export function describeStop(stop) {
+  switch (stop.kind) {
+    case "town": return `Stay in ${stop.name}`;
+    case "near": return stop.offMiles < 1 ? `Stay at ${stop.name}`
+      : `Stay at ${stop.name}, ${stop.offMiles} mi off the road`;
+    case "camp": return stop.pastMiles < 1 ? `Camp outside ${stop.after}`
+      : `Camp ${Math.round(stop.pastMiles)} mi past ${stop.after}`;
+    case "board": return `Reach ${stop.name}, ${CHANGE_TEXT[stop.change]
+      ?? "change"}`;
+    default: return `Arrive in ${stop.name}`;
+  }
+}
+const STOP_ICON = { town: "bed", near: "bed", camp: "campground",
+  arrive: "flag-checkered", board: "right-left" };
+
+const dayRange = (e) => (e.firstDay === e.lastDay ? `Day ${e.firstDay}`
+  : `Days ${e.firstDay}–${e.lastDay}`);
 
 const RANK_ORDER = { capital: 0, major: 1, town: 2 };
 const NARROW = "w-[24rem]";
@@ -69,6 +90,19 @@ export function initDirections(map, { selectTab }) {
   }
   setMode(mode);
 
+  const hoursInput = $("#route-hours");
+  const hoursValue = $("#route-hours-value");
+  const showHours = () => {
+    const n = Number(hoursInput.value);
+    hoursValue.textContent = `${n} hour${n === 1 ? "" : "s"}`;
+  };
+  hoursInput.addEventListener("input", showHours);
+  // A route on show is worked out again for the new length of day.
+  hoursInput.addEventListener("change", () => {
+    if (!result.classList.contains("hidden")) form.requestSubmit();
+  });
+  showHours();
+
   getJson("/api/cities").then((data) => {
     cities = data.cities;
     const sorted = [...cities].sort((a, b) =>
@@ -99,6 +133,24 @@ export function initDirections(map, { selectTab }) {
     panel.classList.replace(WIDE, NARROW);
   };
 
+  const campMarkers = (route) => route.itinerary
+    .filter((e) => e.type === "travel" && e.stop.kind === "camp")
+    .map((e) => {
+      const text = `Night ${e.lastDay}: ${describeStop(e.stop).toLowerCase()}`;
+      return L.marker(toLatLng(e.stop.at), {
+        pane: "route",
+        title: text,
+        icon: L.divIcon({
+          className: "map-camp",
+          html: h("span", { "aria-label": text, role: "img" },
+            icon("campground")),
+          iconSize: [18, 18],
+        }),
+      }).bindPopup(() => h("div", { class: "space-y-1" },
+        h("h3", { class: "font-bold" }, `Night ${e.lastDay}`),
+        h("p", {}, describeStop(e.stop))));
+    });
+
   const draw = (route) => {
     routeLayer?.remove();
     const parts = route.legs.map((leg) => L.polyline(
@@ -111,13 +163,17 @@ export function initDirections(map, { selectTab }) {
       { pane: "route", radius: 7, className: "map-route-end",
         interactive: false },
     ));
-    routeLayer = L.featureGroup([...parts, ...ends]).addTo(map);
+    routeLayer = L.featureGroup([...parts, ...ends, ...campMarkers(route)])
+      .addTo(map);
     map.flyToBounds(routeLayer.getBounds().pad(0.15),
       { duration: 0.6, ...homePadding() });
   };
 
   const render = (route) => {
-    const wide = route.steps.length > 4;
+    entries = route.itinerary;
+    page = 0;
+    const wide = entries.length > 6;
+    columns = wide ? 2 : 1;
     panel.classList.replace(wide ? NARROW : WIDE, wide ? WIDE : NARROW);
     const terrain = Object.entries(route.terrain)
       .sort((a, b) => b[1] - a[1])
@@ -149,28 +205,84 @@ export function initDirections(map, { selectTab }) {
             if (ok) clear();
           } }, icon("xmark"), "Clear route")),
       h("div", { class: "flex flex-wrap gap-1" }, terrain),
-      h("ol", { class: `grid gap-2 ${wide ? "grid-cols-2" : "grid-cols-1"}`,
-        "aria-label": "Itinerary" },
-      route.steps.map((s, i) => h("li", {
-        class: "flex gap-3 rounded-box bg-base-200 p-2" },
-      h("span", { class: "flex size-8 shrink-0 items-center justify-center "
-        + "rounded-full bg-base-300" }, icon(MEANS_ICON[s.means] ?? "route")),
-      h("div", { class: "min-w-0 text-sm" },
-        h("p", { class: "font-semibold" },
-          `${i + 1}. ${s.meansLabel} ${s.from} to ${s.to}`),
-        s.via.length
-          ? h("p", { class: "text-xs text-base-content/70" },
-            `via ${s.via.join(", ")}`)
-          : null,
-        h("p", { class: "text-xs" },
-          `${Math.round(s.miles)} mi · ${formatHours(s.hours)} · `
-          + `${formatDays(s.days).toLowerCase()}`))))),
+      pager,
+      list,
       h("p", { class: "text-xs text-base-content/60" },
-        "Estimates assume 8 hours of walking or riding a day, ships sailing "
-        + "around the clock and trains running 16 hours a day."),
+        `Walking or riding ${route.travelHours} hours a day, ships sailing `
+        + "around the clock and trains running 16 hours a day. A day ends "
+        + "in a town reached near its end, at a settlement close by, or "
+        + "else at a camp."),
     );
     result.classList.remove("hidden");
+    fitPages();
   };
+
+  // The day-by-day list, a page at a time: as many days as fit on the
+  // screen, so the panel never needs a scrollbar.
+  const list = h("ol", { "aria-label": "Day by day" });
+  const pager = h("div", { class: "flex items-center justify-between gap-2" });
+  let entries = [];
+  let pageSize = 0;
+  let page = 0;
+  let columns = 1;
+
+  const row = (e) => {
+    const voyage = e.type === "voyage";
+    return h("li", { class: "flex gap-2 rounded-box bg-base-200 p-2" },
+      h("span", { class: "flex size-7 shrink-0 items-center justify-center "
+        + "rounded-full bg-base-300 text-xs" },
+      icon(voyage ? MEANS_ICON[e.means] : STOP_ICON[e.stop.kind] ?? "route")),
+      h("div", { class: "min-w-0 text-xs" },
+        h("p", {},
+          h("span", { class: "font-semibold" }, dayRange(e)),
+          ` · ${voyage ? e.meansLabel : MEANS_LABEL[e.means]} `
+          + `${Math.round(e.miles)} mi · ${formatHours(e.hours)}`),
+        h("p", { class: "truncate" }, voyage
+          ? `${e.from} to ${e.to}${e.via.length
+            ? ` via ${e.via.join(", ")}` : ""}`
+          : describeStop(e.stop))));
+  };
+
+  const showPage = () => {
+    const pages = Math.max(1, Math.ceil(entries.length / pageSize));
+    page = Math.min(page, pages - 1);
+    const first = page * pageSize;
+    const shown = entries.slice(first, first + pageSize);
+    list.className = `grid gap-1 ${columns === 2 ? "grid-cols-2" : ""}`;
+    list.replaceChildren(...shown.map(row));
+    if (pages === 1) {
+      pager.replaceChildren(h("h3", { class: "text-sm font-semibold" },
+        "Day by day"));
+      return;
+    }
+    const range = `${dayRange({ firstDay: shown[0].firstDay,
+      lastDay: shown.at(-1).lastDay })} of ${entries.at(-1).lastDay}`;
+    pager.replaceChildren(
+      h("h3", { class: "text-sm font-semibold" }, `Day by day: ${range}`),
+      h("div", { class: "join" },
+        h("button", { type: "button", class: "btn btn-xs join-item",
+          disabled: page === 0, "aria-label": "Earlier days",
+          onclick: () => { page--; showPage(); } }, icon("chevron-left")),
+        h("button", { type: "button", class: "btn btn-xs join-item",
+          disabled: page === pages - 1, "aria-label": "Later days",
+          onclick: () => { page++; showPage(); } }, icon("chevron-right"))));
+  };
+
+  // Shrinks the page until the panel fits inside the window.
+  const fitPages = () => {
+    if (result.classList.contains("hidden")) return;
+    // Whole rows only, so the grid never ends with a gap.
+    pageSize = Math.ceil(entries.length / columns) * columns;
+    showPage();
+    // The panel's height is capped, so measure what is inside it.
+    const body = panel.firstElementChild;
+    const limit = window.innerHeight - 12;
+    while (pageSize > columns && body.getBoundingClientRect().bottom > limit) {
+      pageSize -= columns;
+      showPage();
+    }
+  };
+  window.addEventListener("resize", () => fitPages());
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -186,7 +298,8 @@ export function initDirections(map, { selectTab }) {
     submit.disabled = true;
     try {
       const params = new URLSearchParams({ from: from.value, to: to.value,
-        mode, avoidWater: $("#route-avoid-water").checked ? "1" : "0" });
+        mode, avoidWater: $("#route-avoid-water").checked ? "1" : "0",
+        hours: hoursInput.value });
       const route = await getJson(`/api/route?${params}`);
       log.debug("Route", route);
       render(route);

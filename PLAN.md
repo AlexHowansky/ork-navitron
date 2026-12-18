@@ -1,4 +1,4 @@
-# Plan: Golarion Map (from CLAUDE.md)
+# Plan: Navitron, a map of Golarion (from CLAUDE.md)
 
 ## Context
 The project folder holds only `CLAUDE.md`. It describes a Google Maps-style web

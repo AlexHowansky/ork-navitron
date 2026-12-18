@@ -1,4 +1,4 @@
-## Golarion Map
+## Navitron
 
 You are a web development expert. You are designing a new web application. This
 document explains the requirements that must be adhered to.
@@ -70,6 +70,12 @@ order:
   The route's description names its stops along the way: the capitals and
   major cities it passes, and the places where the travel changes (for
   example "Via Augustana (take ship) and Absalom").
+  A slider sets the hours of walking or riding per day (1 to 16, default 8),
+  and the directions are broken into days of that many hours. A day ends in
+  a town on the route reached near its end (within a quarter of the day, at
+  most 2 hours), at a settlement within 5 miles of where it ends, or else at
+  a camp, which is marked on the map. Ships and trains are single voyages.
+  The day-by-day list is paged so the panel never scrolls.
 
 ## Implementation decisions
 
@@ -112,12 +118,12 @@ These were agreed while building the first version; see PLAN.md for detail.
   opened read-only at run time.
 
 * Travel times follow the PF2e travel speed table: walking 2.5 mph, riding
-  4 mph, 8 hours a day. Off-road, difficult terrain (hills, forest, desert)
-  halves speed and greater difficult terrain (mountains, swamp) cuts it to a
-  third; roads take away half of the penalty. Ships sail at 4 mph around the
-  clock. Trains run at 30 mph for 16 hours a day on a rail network invented
-  for this map, and train journeys reach stations on horseback. Routes
-  minimise travel days with A*.
+  4 mph, 8 hours a day by default. Off-road, difficult terrain (hills,
+  forest, desert) halves speed and greater difficult terrain (mountains,
+  swamp) cuts it to a third; roads take away half of the penalty. Ships
+  sail at 4 mph around the clock. Trains run at 30 mph for 16 hours a day on
+  a rail network invented for this map, and train journeys reach stations
+  on horseback. Routes minimise travel days with A*.
 
 * Map colours come from daisyUI theme variables through CSS classes on the
   SVG paths, so the map follows the theme without restyling in script. The

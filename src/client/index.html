@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Golarion Map</title>
+  <title>Navitron</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./main.js"></script>
@@ -21,10 +21,10 @@
       <div class="flex items-center justify-between gap-2">
         <h1 class="card-title text-xl">
           <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
-          Golarion Map
+          Navitron
         </h1>
         <button id="about-open" type="button" class="btn btn-sm btn-ghost btn-circle"
-                aria-label="About this map" title="About this map">
+                aria-label="About Navitron" title="About Navitron">
           <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
         </button>
       </div>
@@ -91,6 +91,14 @@
             <input id="route-avoid-water" type="checkbox" class="checkbox checkbox-sm" />
             Avoid water travel
           </label>
+
+          <div class="flex flex-col gap-1">
+            <label for="route-hours" class="flex justify-between text-sm">
+              <span>Walking or riding each day</span>
+              <output id="route-hours-value" for="route-hours" class="font-semibold">8 hours</output>
+            </label>
+            <input id="route-hours" type="range" min="1" max="16" step="1" value="8" class="range range-sm w-full" aria-describedby="route-hours-value">
+          </div>
 
           <button id="route-submit" type="submit" class="btn btn-primary">
             <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i> Get directions
@@ -190,10 +198,10 @@
           <i class="fa-solid fa-xmark" aria-hidden="true"></i>
         </button>
       </form>
-      <h2 id="about-title" class="pr-8 text-xl font-bold">About this map</h2>
+      <h2 id="about-title" class="pr-8 text-xl font-bold">About Navitron</h2>
       <div class="space-y-3 py-3 text-sm">
-        <p>An unofficial fan map of the Inner Sea region of Golarion. Coastlines, borders and distances are hand-drawn approximations, and the railways are an invention of this map.</p>
-        <p>Travel times follow the Pathfinder travel speed table: walking 2.5 mph and riding 4 mph for 8 hours a day. Difficult terrain halves speed off-road and greater difficult terrain cuts it to a third. Roads take away half of that penalty.</p>
+        <p>Navitron is an unofficial fan map of the Inner Sea region of Golarion. Coastlines, borders and distances are approximations traced from fan-made reference maps, and the railways are an invention of this map.</p>
+        <p>Travel times follow the Pathfinder travel speed table: walking 2.5 mph and riding 4 mph, for 8 hours a day unless you choose otherwise. Difficult terrain halves speed off-road and greater difficult terrain cuts it to a third. Roads take away half of that penalty.</p>
         <p class="text-base-content/70">This website uses trademarks and/or copyrights owned by Paizo Inc., used under Paizo's Community Use Policy. We are expressly prohibited from charging you to use or access this content. This website is not published, endorsed, or specifically approved by Paizo.</p>
       </div>
     </div>

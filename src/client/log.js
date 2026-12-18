@@ -1,7 +1,7 @@
 // Client logging: console output with a consistent prefix, plus reporting of
 // uncaught errors to the server (at most five per minute).
 
-const PREFIX = "[golarion]";
+const PREFIX = "[navitron]";
 const debugOn = new URLSearchParams(location.search).has("debug");
 let sent = [];
 

@@ -1,7 +1,10 @@
 // A* route search over the travel network, minimising travel days.
 
 import { distance } from "../shared/geo.js";
-import { bestMilesPerDay, legTime, MEANS, MODES } from "./travel.js";
+import { planItinerary } from "./itinerary.js";
+import {
+  bestMilesPerDay, legTime, MEANS, MODES, TRAVEL_HOURS,
+} from "./travel.js";
 
 export class RouteError extends Error {
   constructor(message, status = 400) {
@@ -58,8 +61,9 @@ export function buildGraph(nodes, edges) {
 }
 
 // avoidWater leaves out sea crossings, so the route stays on land.
-export function findRoute(graph, fromId, toId, mode, { avoidWater = false }
-  = {}) {
+// travelHours is how long walkers and riders are on the move each day.
+export function findRoute(graph, fromId, toId, mode, { avoidWater = false,
+  travelHours = TRAVEL_HOURS.default } = {}) {
   if (!MODES[mode]) throw new RouteError("Choose walking, horseback or train.");
   const from = graph.nodes.get(fromId);
   const to = graph.nodes.get(toId);
@@ -71,7 +75,7 @@ export function findRoute(graph, fromId, toId, mode, { avoidWater = false }
     throw new RouteError("The start and the destination are the same place.");
   }
 
-  const perDay = bestMilesPerDay(mode);
+  const perDay = bestMilesPerDay(mode, travelHours);
   const h = (id) => distance(graph.nodes.get(id).at, to.at) / perDay;
   const best = new Map([[fromId, 0]]);
   const came = new Map();
@@ -84,7 +88,8 @@ export function findRoute(graph, fromId, toId, mode, { avoidWater = false }
     if (cur.g > best.get(cur.id)) continue;
     for (const link of graph.adjacency.get(cur.id)) {
       if (avoidWater && link.edge.kind === "ferry") continue;
-      const time = legTime(mode, link.edge.kind, link.edge.terrain);
+      const time = legTime(mode, link.edge.kind, link.edge.terrain,
+        travelHours);
       if (!time) continue;
       const g = cur.g + time.days;
       if (g < (best.get(link.to) ?? Infinity)) {
@@ -122,7 +127,14 @@ export function findRoute(graph, fromId, toId, mode, { avoidWater = false }
     });
     id = step.from;
   }
-  return { ...summarise(mode, from, to, legs), avoidWater };
+  const { entries, days } = planItinerary(legs, graph.nodes, travelHours);
+  return {
+    ...summarise(mode, from, to, legs),
+    days: Math.round(days * 10) / 10,
+    avoidWater,
+    travelHours,
+    itinerary: entries,
+  };
 }
 
 // Joins consecutive legs travelled the same way into itinerary steps and

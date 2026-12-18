@@ -65,7 +65,7 @@ const app = createApp({
 });
 
 const server = Bun.serve({ port, fetch: app.handle });
-log.info("Golarion Map is running", { url: server.url.href, production });
+log.info("Navitron is running", { url: server.url.href, production });
 
 if (!production) {
   let timer;

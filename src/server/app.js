@@ -6,7 +6,7 @@ import { join, normalize, relative, sep } from "node:path";
 import { LAYERS } from "./db.js";
 import { log } from "./log.js";
 import { findRoute, RouteError } from "./routing.js";
-import { MODES } from "./travel.js";
+import { MODES, TRAVEL_HOURS } from "./travel.js";
 
 export const SECURITY_HEADERS = {
   "Content-Security-Policy": [
@@ -170,8 +170,16 @@ export function createApp({ db, graph, distDir, underlay, underlayDir,
         throw new HttpError(400, "The water travel choice wasn't "
           + "understood. Reload the page and try again.");
       }
+      const hoursText = url.searchParams.get("hours")
+        ?? String(TRAVEL_HOURS.default);
+      const travelHours = Number(hoursText);
+      if (!/^\d{1,2}$/.test(hoursText) || travelHours < TRAVEL_HOURS.min
+        || travelHours > TRAVEL_HOURS.max) {
+        throw new HttpError(400, `Choose between ${TRAVEL_HOURS.min} and `
+          + `${TRAVEL_HOURS.max} hours of travel a day.`);
+      }
       return json(findRoute(graph, from, to, mode,
-        { avoidWater: avoid === "1" }));
+        { avoidWater: avoid === "1", travelHours }));
     }
 
     if (path === "/api/underlay" && method === "GET") {
