@@ -1,6 +1,7 @@
 // Travel-time model. Speeds follow the Pathfinder 2e travel speed table
-// (Player Core p. 438): a Speed of 25 feet is 2.5 miles per hour and a riding
-// horse (Speed 40 feet) is 4 miles per hour, over an 8-hour travel day.
+// (Player Core p. 438): a Speed of N feet travels N / 10 miles per hour, so
+// walkers with Speed 30 make 3 mph and a riding horse (Speed 40) 4 mph,
+// over an 8-hour travel day.
 // Difficult terrain halves travel speed and greater difficult terrain cuts it
 // to a third. Ships and trains are this map's own estimates.
 
@@ -13,7 +14,7 @@ export const MODES = {
 
 // How each leg is actually travelled.
 export const MEANS = {
-  walk: { label: "Walk", mph: 2.5, hoursPerDay: 8 },
+  walk: { label: "Walk", mph: 3, hoursPerDay: 8 },
   horse: { label: "Ride", mph: 4, hoursPerDay: 8 },
   ship: { label: "Sail", mph: 4, hoursPerDay: 24 },
   train: { label: "Train", mph: 30, hoursPerDay: 16 },
@@ -22,6 +23,14 @@ export const MEANS = {
 // Hours spent walking or riding each day: the traveller chooses, 8 is the
 // Pathfinder norm. Ships and trains keep their own hours.
 export const TRAVEL_HOURS = { min: 1, max: 16, default: 8 };
+
+// The walkers' Speed in feet: the traveller chooses, 30 is the most common.
+export const WALK_SPEED = { min: 10, max: 60, step: 5, default: 30 };
+
+// Miles per hour for a means of travel; walkers go at Speed / 10.
+export function milesPerHour(means, walkSpeed = WALK_SPEED.default) {
+  return means === "walk" ? walkSpeed / 10 : MEANS[means].mph;
+}
 
 // Hours a day that a means of travel is on the move.
 export function dailyHours(means, travelHours = TRAVEL_HOURS.default) {
@@ -75,10 +84,10 @@ export function meansFor(mode, wayKind) {
 
 // Time to travel one way. `terrain` maps a terrain kind to miles.
 export function legTime(mode, wayKind, terrain,
-  travelHours = TRAVEL_HOURS.default) {
+  travelHours = TRAVEL_HOURS.default, walkSpeed = WALK_SPEED.default) {
   const means = meansFor(mode, wayKind);
   if (!means) return null;
-  const { mph } = MEANS[means];
+  const mph = milesPerHour(means, walkSpeed);
   const hoursPerDay = dailyHours(means, travelHours);
   let hours = 0;
   let miles = 0;
@@ -92,10 +101,11 @@ export function legTime(mode, wayKind, terrain,
 
 // The most miles any means available to a mode could cover in a day: used
 // as the A* heuristic, so it must never overestimate.
-export function bestMilesPerDay(mode, travelHours = TRAVEL_HOURS.default) {
+export function bestMilesPerDay(mode, travelHours = TRAVEL_HOURS.default,
+  walkSpeed = WALK_SPEED.default) {
   const m = MODES[mode];
   const options = [m.land, "ship"];
   if (m.rail) options.push("train");
   return Math.max(...options.map((o) =>
-    MEANS[o].mph * dailyHours(o, travelHours)));
+    milesPerHour(o, walkSpeed) * dailyHours(o, travelHours)));
 }

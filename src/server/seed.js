@@ -178,7 +178,8 @@ export async function seed(target = DB_PATH) {
       });
     }
 
-    const { shapes, colours } = buildNations(nations, land.features);
+    const { shapes, colours } = buildNations(nations, land.features,
+      lakeGeometries);
     for (const n of nations) {
       const geometry = shapes.get(n.id);
       if (!geometry) {

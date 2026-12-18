@@ -217,3 +217,23 @@ describe("day by day", () => {
     }
   });
 });
+
+describe("walking Speed", () => {
+  const walk = async (speed) => (await (await get("/api/route?from=egorian"
+    + `&to=kerse&mode=walk&speed=${speed}`)).json());
+
+  test("a faster Speed takes fewer days", async () => {
+    const slow = await walk(20);
+    const fast = await walk(40);
+    expect(slow.walkSpeed).toBe(20);
+    expect(fast.days).toBeLessThan(slow.days);
+  });
+
+  test("Speeds off the table are refused", async () => {
+    for (const s of ["5", "65", "32", "x"]) {
+      const res = await get(`/api/route?from=egorian&to=kerse&mode=walk&speed=${s}`);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(/Speed from 10 to 60 feet/);
+    }
+  });
+});

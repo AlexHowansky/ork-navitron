@@ -6,6 +6,7 @@ import { getJson } from "./api.js";
 import { confirmDialog } from "./dialog.js";
 import { $, h, icon } from "./dom.js";
 import { log } from "./log.js";
+import { createCityPicker } from "./citypicker.js";
 import { coordsToLatLng, homePadding, toLatLng } from "./map.js";
 import { showError } from "./toast.js";
 
@@ -46,7 +47,6 @@ const STOP_ICON = { town: "bed", near: "bed", camp: "campground",
 const dayRange = (e) => (e.firstDay === e.lastDay ? `Day ${e.firstDay}`
   : `Days ${e.firstDay}–${e.lastDay}`);
 
-const RANK_ORDER = { capital: 0, major: 1, town: 2 };
 const NARROW = "w-[24rem]";
 const WIDE = "w-[42rem]";
 
@@ -67,18 +67,21 @@ export function formatDays(days) {
 }
 
 export function initDirections(map, { selectTab }) {
-  const from = $("#route-from");
-  const to = $("#route-to");
+  const picker = (key) => createCityPicker($(`#route-${key}`),
+    $(`#route-${key}-list`), $(`#route-${key}-station`));
+  const from = picker("from");
+  const to = picker("to");
   const form = $("#directions-form");
   const result = $("#route-result");
   const panel = $("#panel");
   const modeButtons = [...document.querySelectorAll("[data-mode]")];
   let mode = "horse";
   let routeLayer = null;
-  let cities = [];
 
   const setMode = (m) => {
     mode = m;
+    // Walking Speed only matters on foot.
+    $("#route-speed-row").classList.toggle("hidden", m !== "walk");
     for (const b of modeButtons) {
       const on = b.dataset.mode === m;
       b.classList.toggle("btn-neutral", on);
@@ -89,6 +92,18 @@ export function initDirections(map, { selectTab }) {
     b.addEventListener("click", () => setMode(b.dataset.mode));
   }
   setMode(mode);
+
+  const speedInput = $("#route-speed");
+  const speedValue = $("#route-speed-value");
+  const showSpeed = () => {
+    const ft = Number(speedInput.value);
+    speedValue.textContent = `${ft} feet (${ft / 10} mph)`;
+  };
+  speedInput.addEventListener("input", showSpeed);
+  speedInput.addEventListener("change", () => {
+    if (!result.classList.contains("hidden")) form.requestSubmit();
+  });
+  showSpeed();
 
   const hoursInput = $("#route-hours");
   const hoursValue = $("#route-hours-value");
@@ -104,21 +119,8 @@ export function initDirections(map, { selectTab }) {
   showHours();
 
   getJson("/api/cities").then((data) => {
-    cities = data.cities;
-    const sorted = [...cities].sort((a, b) =>
-      (RANK_ORDER[a.rank] - RANK_ORDER[b.rank]) || a.name.localeCompare(b.name));
-    for (const select of [from, to]) {
-      const groups = {
-        capital: h("optgroup", { label: "Capitals" }),
-        major: h("optgroup", { label: "Major cities" }),
-        town: h("optgroup", { label: "Towns" }),
-      };
-      for (const c of sorted) {
-        groups[c.rank]?.append(h("option", { value: c.id },
-          c.station ? `${c.name} (rail station)` : c.name));
-      }
-      select.append(...Object.values(groups));
-    }
+    from.setCities(data.cities);
+    to.setCities(data.cities);
   }).catch((err) => showError(err.message));
 
   $("#route-swap").addEventListener("click", () => {
@@ -208,7 +210,8 @@ export function initDirections(map, { selectTab }) {
       pager,
       list,
       h("p", { class: "text-xs text-base-content/60" },
-        `Walking or riding ${route.travelHours} hours a day, ships sailing `
+        `${route.mode === "walk" ? `Walking at ${route.walkSpeed / 10} mph`
+          : "Riding at 4 mph"}, ${route.travelHours} hours a day; ships sailing `
         + "around the clock and trains running 16 hours a day. A day ends "
         + "in a town reached near its end, at a settlement close by, or "
         + "else at a camp."),
@@ -299,7 +302,7 @@ export function initDirections(map, { selectTab }) {
     try {
       const params = new URLSearchParams({ from: from.value, to: to.value,
         mode, avoidWater: $("#route-avoid-water").checked ? "1" : "0",
-        hours: hoursInput.value });
+        hours: hoursInput.value, speed: speedInput.value });
       const route = await getJson(`/api/route?${params}`);
       log.debug("Route", route);
       render(route);

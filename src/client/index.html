@@ -56,18 +56,36 @@
         <form id="directions-form" class="flex flex-col gap-3">
           <div class="flex items-end gap-2">
             <div class="flex flex-1 flex-col gap-2">
-              <label class="select w-full">
-                <span class="label w-10">From</span>
-                <select id="route-from" required aria-label="Start city">
-                  <option value="">Choose a city</option>
-                </select>
-              </label>
-              <label class="select w-full">
-                <span class="label w-10">To</span>
-                <select id="route-to" required aria-label="Destination city">
-                  <option value="">Choose a city</option>
-                </select>
-              </label>
+              <div class="relative">
+                <label class="input w-full">
+                  <span class="label w-10">From</span>
+                  <input id="route-from" type="text" class="grow" autocomplete="off" spellcheck="false"
+                         placeholder="Choose a city" aria-label="Start city"
+                         role="combobox" aria-autocomplete="list" aria-expanded="false"
+                         aria-controls="route-from-list" aria-describedby="route-from-station">
+                  <span id="route-from-station" class="hidden text-base-content/60" title="Rail station">
+                    <i class="fa-solid fa-train" aria-hidden="true"></i><span class="sr-only">Rail station</span>
+                  </span>
+                  <i class="fa-solid fa-chevron-down text-xs text-base-content/50" aria-hidden="true"></i>
+                </label>
+                <ul id="route-from-list" role="listbox" aria-label="Start city"
+                    class="hidden absolute inset-x-0 top-full z-[1100] mt-1 max-h-72 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"></ul>
+              </div>
+              <div class="relative">
+                <label class="input w-full">
+                  <span class="label w-10">To</span>
+                  <input id="route-to" type="text" class="grow" autocomplete="off" spellcheck="false"
+                         placeholder="Choose a city" aria-label="Destination city"
+                         role="combobox" aria-autocomplete="list" aria-expanded="false"
+                         aria-controls="route-to-list" aria-describedby="route-to-station">
+                  <span id="route-to-station" class="hidden text-base-content/60" title="Rail station">
+                    <i class="fa-solid fa-train" aria-hidden="true"></i><span class="sr-only">Rail station</span>
+                  </span>
+                  <i class="fa-solid fa-chevron-down text-xs text-base-content/50" aria-hidden="true"></i>
+                </label>
+                <ul id="route-to-list" role="listbox" aria-label="Destination city"
+                    class="hidden absolute inset-x-0 top-full z-[1100] mt-1 max-h-72 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"></ul>
+              </div>
             </div>
             <button id="route-swap" type="button" class="btn btn-ghost btn-square mb-5"
                     aria-label="Swap start and destination" title="Swap start and destination">
@@ -91,6 +109,14 @@
             <input id="route-avoid-water" type="checkbox" class="checkbox checkbox-sm" />
             Avoid water travel
           </label>
+
+          <div id="route-speed-row" class="flex flex-col gap-1">
+            <label for="route-speed" class="flex justify-between text-sm">
+              <span>Walking Speed</span>
+              <output id="route-speed-value" for="route-speed" class="font-semibold">30 feet (3 mph)</output>
+            </label>
+            <input id="route-speed" type="range" min="10" max="60" step="5" value="30" class="range range-sm w-full" aria-describedby="route-speed-value">
+          </div>
 
           <div class="flex flex-col gap-1">
             <label for="route-hours" class="flex justify-between text-sm">
@@ -117,16 +143,16 @@
           <i class="fa-solid fa-layer-group" aria-hidden="true"></i> Layers
         </legend>
         <label class="label justify-between gap-6 text-base-content">
-          Political <input id="layer-political" type="checkbox" class="toggle toggle-sm" checked>
+          Political <input id="layer-political" type="checkbox" class="toggle toggle-sm">
         </label>
         <label class="label justify-between gap-6 text-base-content">
-          Geographic <input id="layer-geographic" type="checkbox" class="toggle toggle-sm" checked>
+          Geographic <input id="layer-geographic" type="checkbox" class="toggle toggle-sm">
         </label>
         <label class="label justify-between gap-6 text-base-content">
           Roads and rail <input id="layer-routes" type="checkbox" class="toggle toggle-sm" checked>
         </label>
         <label id="layer-underlay-row" class="label hidden justify-between gap-6 text-base-content">
-          Reference image <input id="layer-underlay" type="checkbox" class="toggle toggle-sm">
+          Reference image <input id="layer-underlay" type="checkbox" class="toggle toggle-sm" checked>
         </label>
       </fieldset>
       <div class="join" role="group" aria-label="Colour theme">
@@ -201,7 +227,7 @@
       <h2 id="about-title" class="pr-8 text-xl font-bold">About Navitron</h2>
       <div class="space-y-3 py-3 text-sm">
         <p>Navitron is an unofficial fan map of the Inner Sea region of Golarion. Coastlines, borders and distances are approximations traced from fan-made reference maps, and the railways are an invention of this map.</p>
-        <p>Travel times follow the Pathfinder travel speed table: walking 2.5 mph and riding 4 mph, for 8 hours a day unless you choose otherwise. Difficult terrain halves speed off-road and greater difficult terrain cuts it to a third. Roads take away half of that penalty.</p>
+        <p>Travel times follow the Pathfinder travel speed table: a Speed of 30 feet walks 3 mph and a riding horse makes 4 mph, for 8 hours a day unless you choose otherwise. Difficult terrain halves speed off-road and greater difficult terrain cuts it to a third. Roads take away half of that penalty.</p>
         <p class="text-base-content/70">This website uses trademarks and/or copyrights owned by Paizo Inc., used under Paizo's Community Use Policy. We are expressly prohibited from charging you to use or access this content. This website is not published, endorsed, or specifically approved by Paizo.</p>
       </div>
     </div>

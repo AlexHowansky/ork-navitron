@@ -57,6 +57,10 @@ order:
 
 * Implement pan/zoom controls.
 
+* The map opens with the reference image and roads and rail on, and the
+  political and geographic layers off. A search result on a layer that is
+  off switches that layer on. Lakes lie under the reference image.
+
 * Implement a layer with political entities like borders, countries, cities.
 
 * Implement a layer with geographical entities like mountain ranges, rivers,
@@ -65,11 +69,16 @@ order:
 * Implement directions calculation between major cities. Provide a selector for
   walking, riding horseback, and train. Estimate the time travelled based on the
   selected travel mode, distance, and terrain.
+  Start and destination are chosen in city pickers that list cities
+  alphabetically and filter as you type; rail stations show a train icon
+  (with "rail station" for screen readers) rather than the words.
   An "Avoid water travel" checkbox, unchecked by default, keeps the route
   off ships; when no route stays on land, say so plainly.
   The route's description names its stops along the way: the capitals and
   major cities it passes, and the places where the travel changes (for
   example "Via Augustana (take ship) and Absalom").
+  A "Walking Speed" slider, shown for walking, sets the walkers' Speed in
+  feet (10 to 60 in steps of 5, default 30).
   A slider sets the hours of walking or riding per day (1 to 16, default 8),
   and the directions are broken into days of that many hours. A day ends in
   a town on the route reached near its end (within a quarter of the day, at
@@ -84,7 +93,7 @@ These were agreed while building the first version; see PLAN.md for detail.
 * Scope is the Inner Sea region (Avistan and northern Garund). Reference maps
   the user supplied are in `assets/`; `assets/map2.jpg` is the main one for
   tracing. A raster image can be shown under the vectors as a layer the user
-  toggles ("Reference image", off by default): put it in `data/underlay/`
+  toggles ("Reference image"): put it in `data/underlay/`
   and describe it in `data/underlay.json` as
   `{ "image": "map.jpg", "bounds": [[x0, y0], [x1, y1]], "opacity": 0.6 }`.
   That layer shows `assets/map1.jpg`, cropped to its drawn area (y 226-3362
@@ -117,13 +126,15 @@ These were agreed while building the first version; see PLAN.md for detail.
   itself when a source file is newer than the database. The database is
   opened read-only at run time.
 
-* Travel times follow the PF2e travel speed table: walking 2.5 mph, riding
-  4 mph, 8 hours a day by default. Off-road, difficult terrain (hills,
-  forest, desert) halves speed and greater difficult terrain (mountains,
-  swamp) cuts it to a third; roads take away half of the penalty. Ships
-  sail at 4 mph around the clock. Trains run at 30 mph for 16 hours a day on
-  a rail network invented for this map, and train journeys reach stations
-  on horseback. Routes minimise travel days with A*.
+* Travel times follow the PF2e travel speed table: a Speed of N feet is
+  N / 10 mph. Walkers have the Speed the user sets (default 30 feet, 3 mph)
+  and riders a riding horse's 40 feet (4 mph), 8 hours a day by default.
+  Off-road, difficult terrain (hills, forest, desert) halves speed and
+  greater difficult terrain (mountains, swamp) cuts it to a third; roads
+  take away half of the penalty. Ships sail at 4 mph around the clock.
+  Trains run at 30 mph for 16 hours a day on a rail network invented for
+  this map, and train journeys reach stations on horseback. Routes minimise
+  travel days with A*.
 
 * Map colours come from daisyUI theme variables through CSS classes on the
   SVG paths, so the map follows the theme without restyling in script. The

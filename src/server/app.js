@@ -6,7 +6,7 @@ import { join, normalize, relative, sep } from "node:path";
 import { LAYERS } from "./db.js";
 import { log } from "./log.js";
 import { findRoute, RouteError } from "./routing.js";
-import { MODES, TRAVEL_HOURS } from "./travel.js";
+import { MODES, TRAVEL_HOURS, WALK_SPEED } from "./travel.js";
 
 export const SECURITY_HEADERS = {
   "Content-Security-Policy": [
@@ -178,8 +178,16 @@ export function createApp({ db, graph, distDir, underlay, underlayDir,
         throw new HttpError(400, `Choose between ${TRAVEL_HOURS.min} and `
           + `${TRAVEL_HOURS.max} hours of travel a day.`);
       }
+      const speedText = url.searchParams.get("speed")
+        ?? String(WALK_SPEED.default);
+      const walkSpeed = Number(speedText);
+      if (!/^\d{1,2}$/.test(speedText) || walkSpeed < WALK_SPEED.min
+        || walkSpeed > WALK_SPEED.max || walkSpeed % WALK_SPEED.step) {
+        throw new HttpError(400, `Choose a Speed from ${WALK_SPEED.min} to `
+          + `${WALK_SPEED.max} feet, in steps of ${WALK_SPEED.step}.`);
+      }
       return json(findRoute(graph, from, to, mode,
-        { avoidWater: avoid === "1", travelHours }));
+        { avoidWater: avoid === "1", travelHours, walkSpeed }));
     }
 
     if (path === "/api/underlay" && method === "GET") {

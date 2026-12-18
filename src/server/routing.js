@@ -3,7 +3,7 @@
 import { distance } from "../shared/geo.js";
 import { planItinerary } from "./itinerary.js";
 import {
-  bestMilesPerDay, legTime, MEANS, MODES, TRAVEL_HOURS,
+  bestMilesPerDay, legTime, MEANS, MODES, TRAVEL_HOURS, WALK_SPEED,
 } from "./travel.js";
 
 export class RouteError extends Error {
@@ -61,9 +61,11 @@ export function buildGraph(nodes, edges) {
 }
 
 // avoidWater leaves out sea crossings, so the route stays on land.
-// travelHours is how long walkers and riders are on the move each day.
+// travelHours is how long walkers and riders are on the move each day, and
+// walkSpeed the walkers' Speed in feet.
 export function findRoute(graph, fromId, toId, mode, { avoidWater = false,
-  travelHours = TRAVEL_HOURS.default } = {}) {
+  travelHours = TRAVEL_HOURS.default, walkSpeed = WALK_SPEED.default }
+  = {}) {
   if (!MODES[mode]) throw new RouteError("Choose walking, horseback or train.");
   const from = graph.nodes.get(fromId);
   const to = graph.nodes.get(toId);
@@ -75,7 +77,7 @@ export function findRoute(graph, fromId, toId, mode, { avoidWater = false,
     throw new RouteError("The start and the destination are the same place.");
   }
 
-  const perDay = bestMilesPerDay(mode, travelHours);
+  const perDay = bestMilesPerDay(mode, travelHours, walkSpeed);
   const h = (id) => distance(graph.nodes.get(id).at, to.at) / perDay;
   const best = new Map([[fromId, 0]]);
   const came = new Map();
@@ -89,7 +91,7 @@ export function findRoute(graph, fromId, toId, mode, { avoidWater = false,
     for (const link of graph.adjacency.get(cur.id)) {
       if (avoidWater && link.edge.kind === "ferry") continue;
       const time = legTime(mode, link.edge.kind, link.edge.terrain,
-        travelHours);
+        travelHours, walkSpeed);
       if (!time) continue;
       const g = cur.g + time.days;
       if (g < (best.get(link.to) ?? Infinity)) {
@@ -133,6 +135,7 @@ export function findRoute(graph, fromId, toId, mode, { avoidWater = false,
     days: Math.round(days * 10) / 10,
     avoidWater,
     travelHours,
+    walkSpeed,
     itinerary: entries,
   };
 }

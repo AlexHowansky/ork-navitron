@@ -26,6 +26,9 @@ const WAY_LABEL = { road: "Road", trail: "Trail", ferry: "Sea crossing",
 
 const SEA_MARGIN = 2000;
 
+// The layer toggle (checkbox) each feature's map layer belongs to.
+const layerToggle = new WeakMap();
+
 // Features that carry a name and a place for it.
 const named = (collection) => collection.features
   .filter((f) => f.properties.name && f.properties.label);
@@ -91,7 +94,7 @@ export async function loadLayers(map, { onCityAction }) {
   const base = L.layerGroup([
     sea,
     geo(data.land, "land", () => ({ className: "map-land" })),
-    geo(data.lakes, "water", () => ({ className: "map-lake" }),
+    geo(data.lakes, "lakes", () => ({ className: "map-lake" }),
       (f) => popupBody(f.properties.name, "Lake")),
   ]).addTo(map);
 
@@ -131,7 +134,7 @@ export async function loadLayers(map, { onCityAction }) {
     ...data.cities.features.map((f) =>
       label(f.properties.name, f.properties.label,
         `label-city label-${f.properties.kind}`)),
-  ]).addTo(map);
+  ]);
 
   const geographic = L.layerGroup([
     geo(data.terrain, "terrain", (f) => ({
@@ -146,7 +149,7 @@ export async function loadLayers(map, { onCityAction }) {
       label(f.properties.name, f.properties.label, "label-sea")),
     ...named(data.lakes).map((f) =>
       label(f.properties.name, f.properties.label, "label-lake")),
-  ]).addTo(map);
+  ]);
 
   const wayPopup = (f) => popupBody(
     `${f.properties.from} – ${f.properties.to}`,
@@ -159,13 +162,23 @@ export async function loadLayers(map, { onCityAction }) {
     geo(data.roads, "roads", (f) => ({ className: `map-${f.properties.kind}` }),
       wayPopup),
     geo(data.rail, "roads", () => ({ className: "map-rail" }), wayPopup),
-  ]).addTo(map);
+  ]);
 
+  // The toggles decide what is shown, starting from their default state in
+  // the page. Each feature remembers its toggle, so that a search result on
+  // a hidden layer can switch it back on.
   const groups = { political, geographic, routes };
   for (const [name, group] of Object.entries(groups)) {
-    $(`#layer-${name}`).addEventListener("change", (e) => {
-      if (e.target.checked) group.addTo(map);
+    const box = $(`#layer-${name}`);
+    const sync = () => {
+      if (box.checked) group.addTo(map);
       else group.remove();
+    };
+    box.addEventListener("change", sync);
+    sync();
+    group.eachLayer((layer) => {
+      if (layer.eachLayer) layer.eachLayer((l) => layerToggle.set(l, box));
+      else layerToggle.set(layer, box);
     });
   }
   await initUnderlay(map);
@@ -188,10 +201,13 @@ async function initUnderlay(map) {
     pane: "underlay", opacity: cfg.opacity, alt: "Reference map image",
   });
   row.classList.remove("hidden");
-  $("#layer-underlay").addEventListener("change", (e) => {
-    if (e.target.checked) overlay.addTo(map);
+  const box = $("#layer-underlay");
+  const sync = () => {
+    if (box.checked) overlay.addTo(map);
     else overlay.remove();
-  });
+  };
+  box.addEventListener("change", sync);
+  sync();
 }
 
 // Flies to a feature (by id or search result) and opens its popup.
@@ -203,6 +219,12 @@ export function focusFeature(map, index, result) {
   const pointZoom = result.layer === "cities" ? 0.5 : -1;
   if (x0 === x1 && y0 === y1) map.flyTo(toLatLng([x0, y0]), pointZoom);
   else map.flyToBounds(boundsOf(result.bounds).pad(0.1), { maxZoom: 1 });
+  // A feature on a layer that is switched off: switch it on to show it.
+  const box = entry?.layer && layerToggle.get(entry.layer);
+  if (box && !box.checked) {
+    box.checked = true;
+    box.dispatchEvent(new Event("change"));
+  }
   if (entry?.layer) {
     map.once("moveend", () => {
       const at = result.label ? toLatLng(result.label) : undefined;

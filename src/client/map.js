@@ -22,7 +22,8 @@ export const boundsOf = ([x0, y0, x1, y1]) =>
   L.latLngBounds(toLatLng([x0, y1]), toLatLng([x1, y0]));
 
 const PANES = {
-  seas: 200, land: 300, underlay: 320, terrain: 340, nations: 360,
+  // Lakes sit under the reference image, which paints its own.
+  seas: 200, land: 300, lakes: 310, underlay: 320, terrain: 340, nations: 360,
   water: 380, roads: 400, route: 440, cities: 460, labels: 480,
 };
 

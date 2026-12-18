@@ -4,8 +4,15 @@ import { bestMilesPerDay, legTime, meansFor } from "../src/server/travel.js";
 
 describe("travel model", () => {
   test("walking on open land matches the PF2e table", () => {
-    const t = legTime("walk", "trail", { plains: 20 });
+    // Speed 30 feet: 3 mph, 24 miles in an 8-hour day.
+    const t = legTime("walk", "trail", { plains: 24 });
     expect(t.hours).toBeCloseTo(8);
+    // Speed 25 feet: 2.5 mph, 20 miles a day.
+    expect(legTime("walk", "trail", { plains: 20 }, 8, 25).hours)
+      .toBeCloseTo(8);
+    // Speed only changes walking; a horse keeps its own pace.
+    expect(legTime("horse", "trail", { plains: 32 }, 8, 10).hours)
+      .toBeCloseTo(8);
     expect(t.days).toBeCloseTo(1);
   });
 
@@ -72,7 +79,7 @@ describe("route search", () => {
     expect(r.miles).toBe(200);
     expect(r.steps).toHaveLength(1);
     expect(r.steps[0].via).toEqual(["Beta"]);
-    expect(r.days).toBeCloseTo(10);
+    expect(r.days).toBeCloseTo(200 / 24, 1);
   });
 
   test("train mode takes the railway", () => {

@@ -28,8 +28,10 @@ function asMultiPolygon(geometry) {
 }
 
 // Nations: the union of the Voronoi cells of each nation's anchors, clipped
-// to the mainland. Island nations take their whole island instead.
-export function buildNations(nations, landFeatures) {
+// to the mainland, less the lakes. Island nations take their whole island
+// instead.
+export function buildNations(nations, landFeatures, lakeGeometries = []) {
+  const lakes = lakeGeometries.flatMap(asMultiPolygon);
   // Every landmass not owned outright by an island nation, as one
   // MultiPolygon (the landmasses do not overlap).
   const mainland = landFeatures
@@ -74,6 +76,9 @@ export function buildNations(nations, landFeatures) {
       if (island.properties.nation === n.id) {
         parts = parts.concat(asMultiPolygon(island.geometry));
       }
+    }
+    if (parts.length && lakes.length) {
+      parts = polygonClipping.difference(parts, lakes);
     }
     if (parts.length) {
       shapes.set(n.id, { type: "MultiPolygon", coordinates: parts });
