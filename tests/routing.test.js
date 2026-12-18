@@ -86,7 +86,13 @@ describe("route search", () => {
     expect(r.miles).toBe(200);
     expect(r.steps).toHaveLength(1);
     expect(r.steps[0].via).toEqual(["Beta"]);
-    expect(r.days).toBeCloseTo(200 / 24, 1);
+    // 24 miles a day: day 4 ends 4 miles short of Beta, which is on the
+    // road, so the walkers push on and spend the night there. That leaves
+    // 100 miles: four full days and a sixth of a fifth.
+    expect(r.days).toBeCloseTo(8 + 100 / 24 - 4, 1);
+    const night4 = r.itinerary[3];
+    expect(night4.stop).toMatchObject({ kind: "town", name: "Beta", id: "b" });
+    expect(night4.miles).toBeCloseTo(28, 0);
   });
 
   test("train mode takes the railway", () => {

@@ -39,7 +39,7 @@ function nearestSettlement(nodes, at) {
   for (const n of nodes.values()) {
     const d = distance(n.at, at);
     if (d <= NEAR_MILES && (!best || d < best.miles)) {
-      best = { id: n.id, name: n.name, miles: d };
+      best = { id: n.id, name: n.name, rank: n.rank, at: n.at, miles: d };
     }
   }
   return best;
@@ -88,16 +88,25 @@ function planOverland(legs, nodes, travelHours, nextMeans) {
       const town = [...marks].reverse().find((x) =>
         x.t1 > start + EPSILON && x.t1 <= nominal + EPSILON
         && x.t1 >= nominal - window);
-      if (town) {
-        end = { t: town.t1, miles: town.m0 + town.leg.miles,
-          stop: { kind: "town", name: town.leg.to } };
+      // The day ends in the town at the end of a leg.
+      const inTown = (mk) => ({ t: mk.t1, miles: mk.m0 + mk.leg.miles,
+        stop: { kind: "town", name: mk.leg.to, id: mk.leg.toId,
+          rank: mk.leg.toRank,
+          at: nodes.get(mk.leg.toId).at.map((v) => round(v)) } });
+      const p = town ? null : position(nominal);
+      const near = p && nearestSettlement(nodes, p.at);
+      // A settlement close by that the route itself passes through is
+      // where the day ends, even if it is a little further on.
+      const onRoute = near && marks.find((x) => x.leg.toId === near.id
+        && x.t1 > start + EPSILON && x !== marks.at(-1));
+      if (town || onRoute) {
+        end = inTown(town ?? onRoute);
       } else {
-        const p = position(nominal);
-        const near = nearestSettlement(nodes, p.at);
         end = { t: nominal, miles: p.miles,
           stop: near
-            ? { kind: "near", name: near.name, offMiles: round(near.miles),
-              at: p.at.map((v) => round(v)) }
+            // The night is spent in the settlement, so it is marked there.
+            ? { kind: "near", name: near.name, id: near.id, rank: near.rank,
+              offMiles: round(near.miles), at: near.at.map((v) => round(v)) }
             : { kind: "camp", after: p.lastTown.name,
               pastMiles: round(p.miles - p.lastTown.miles),
               at: p.at.map((v) => round(v)) } };

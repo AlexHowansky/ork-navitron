@@ -88,8 +88,10 @@ order:
   around the clock. The directions are broken into days of that many
   hours. A day ends in a town on the route reached near its end (within a
   quarter of the day, at most 2 hours), at a settlement within 5 miles of
-  where it ends, or else at a camp, which is marked on the map. Ships and
-  trains are single voyages.
+  where it ends (in the town itself when the route passes through it), or
+  else at a camp. Every night is marked on the map and in the day list: a
+  tent for a camp, `house-chimney` for a town, `hotel` for a capital or
+  major city. Ships and trains are single voyages.
   The day-by-day list is paged so the panel never scrolls.
   Once a start and a different destination are chosen, any change (mode,
   cities, swap, avoid water, sliders) works the route out again by itself;

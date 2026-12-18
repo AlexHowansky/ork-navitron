@@ -42,7 +42,14 @@ export function describeStop(stop) {
     default: return `Arrive in ${stop.name}`;
   }
 }
-const STOP_ICON = { town: "bed", near: "bed", camp: "campground",
+// The icon for where a night is spent: a camp, a town, or a large city
+// (a capital or major city).
+export function nightIcon(stop) {
+  if (stop.kind === "camp") return "campground";
+  return stop.rank === "capital" || stop.rank === "major"
+    ? "hotel" : "house-chimney";
+}
+const STOP_ICON = { camp: "campground",
   arrive: "flag-checkered", board: "right-left" };
 
 const dayRange = (e) => (e.firstDay === e.lastDay ? `Day ${e.firstDay}`
@@ -150,23 +157,37 @@ export function initDirections(map, { selectTab }) {
     panel.classList.replace(WIDE, NARROW);
   };
 
-  const campMarkers = (route) => route.itinerary
-    .filter((e) => e.type === "travel" && e.stop.kind === "camp")
-    .map((e) => {
-      const text = `Night ${e.lastDay}: ${describeStop(e.stop).toLowerCase()}`;
-      return L.marker(toLatLng(e.stop.at), {
+  // A marker for every place a night is spent: camps in the wild and stays
+  // in towns and cities. Nights in the same place share one marker.
+  const NIGHT_KINDS = new Set(["camp", "town", "near"]);
+  const nightMarkers = (route) => {
+    const places = new Map();
+    for (const e of route.itinerary) {
+      if (e.type !== "travel" || !NIGHT_KINDS.has(e.stop.kind)) continue;
+      const key = e.stop.id ?? e.stop.at.join(",");
+      if (!places.has(key)) places.set(key, { stop: e.stop, nights: [] });
+      places.get(key).nights.push(e.lastDay);
+    }
+    return [...places.values()].map(({ stop, nights }) => {
+      const when = `${nights.length > 1 ? "Nights" : "Night"} `
+        + nights.join(", ");
+      const says = describeStop(stop);
+      const text = `${when}: ${says[0].toLowerCase()}${says.slice(1)}`;
+      const camp = stop.kind === "camp";
+      return L.marker(toLatLng(stop.at), {
         pane: "route",
         title: text,
         icon: L.divIcon({
-          className: "map-camp",
+          className: `map-night ${camp ? "map-night-camp" : "map-night-stay"}`,
           html: h("span", { "aria-label": text, role: "img" },
-            icon("campground")),
-          iconSize: [18, 18],
+            icon(nightIcon(stop))),
+          iconSize: camp ? [18, 18] : [20, 20],
         }),
       }).bindPopup(() => h("div", { class: "space-y-1" },
-        h("h3", { class: "font-bold" }, `Night ${e.lastDay}`),
-        h("p", {}, describeStop(e.stop))));
+        h("h3", { class: "font-bold" }, when),
+        h("p", {}, describeStop(stop))));
     });
+  };
 
   const draw = (route) => {
     routeLayer?.remove();
@@ -180,7 +201,7 @@ export function initDirections(map, { selectTab }) {
       { pane: "route", radius: 7, className: "map-route-end",
         interactive: false },
     ));
-    routeLayer = L.featureGroup([...parts, ...ends, ...campMarkers(route)])
+    routeLayer = L.featureGroup([...parts, ...ends, ...nightMarkers(route)])
       .addTo(map);
     map.flyToBounds(routeLayer.getBounds().pad(0.15),
       { duration: 0.6, ...homePadding() });
@@ -252,7 +273,9 @@ export function initDirections(map, { selectTab }) {
     return h("li", { class: "flex gap-2 rounded-box bg-base-200 p-2" },
       h("span", { class: "flex size-7 shrink-0 items-center justify-center "
         + "rounded-full bg-base-300 text-xs" },
-      icon(voyage ? MEANS_ICON[e.means] : STOP_ICON[e.stop.kind] ?? "route")),
+      icon(voyage ? MEANS_ICON[e.means]
+        : NIGHT_KINDS.has(e.stop.kind) ? nightIcon(e.stop)
+          : STOP_ICON[e.stop.kind] ?? "route")),
       h("div", { class: "min-w-0 text-xs" },
         h("p", {},
           h("span", { class: "font-semibold" }, dayRange(e)),

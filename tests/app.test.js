@@ -268,3 +268,13 @@ describe("hours per mode", () => {
     expect(half.days).toBeGreaterThan(full.days);
   });
 });
+
+describe("nights in towns", () => {
+  test("walking Almas to Oppara over land stays in Cassomir", async () => {
+    const r = await (await get("/api/route?from=almas&to=oppara&mode=walk"
+      + "&avoidWater=1")).json();
+    const stay = r.itinerary.find((e) => e.stop?.id === "cassomir");
+    expect(stay.stop).toMatchObject({ kind: "town", rank: "major" });
+    expect(stay.stop.at).toHaveLength(2);
+  });
+});

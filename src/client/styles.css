@@ -100,18 +100,26 @@
 .map-city-capital { fill: var(--color-base-content); stroke: var(--color-base-100); }
 .map-route-end { fill: var(--color-primary); stroke: var(--color-primary-content); }
 
-/* Camps along a route: a tent in a small disc, centred on the spot. */
-.map-camp {
+/* Where each night is spent along a route: an icon in a small disc centred
+   on the spot. Camps and stays in towns get different colours. */
+.map-night {
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  background: var(--color-secondary);
-  color: var(--color-secondary-content);
   border: 2px solid var(--color-base-100);
   font-size: 0.6rem;
 }
-.map-camp:focus-visible { outline: 2px solid var(--color-primary); }
+.map-night-camp {
+  background: var(--color-secondary);
+  color: var(--color-secondary-content);
+}
+.map-night-stay {
+  background: var(--color-accent);
+  color: var(--color-accent-content);
+  font-size: 0.65rem;
+}
+.map-night:focus-visible { outline: 2px solid var(--color-primary); }
 
 /* Labels: Leaflet divIcons whose text is centred on the anchor point. */
 .map-label { pointer-events: none; }
