@@ -108,7 +108,7 @@ miles an hour.
 | ----- | ----------------- | ------------------- |
 | Walk  | 30 feet (3 mph)   | 8                   |
 | Horse | 40 feet (4 mph)   | 8                   |
-| Train | 300 feet (30 mph) | 16                  |
+| Train | 350 feet (35 mph) | 16                  |
 
 - Off-road, hills, forest and desert halve your speed; mountains and swamp cut
   it to a third. Roads take away half of that penalty.

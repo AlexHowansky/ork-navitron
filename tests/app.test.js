@@ -277,7 +277,7 @@ describe("travel speed", () => {
   test("each mode has its own default Speed", async () => {
     expect((await trip("walk")).speed).toBe(30);
     expect((await trip("horse")).speed).toBe(40);
-    expect((await trip("train")).speed).toBe(300);
+    expect((await trip("train")).speed).toBe(350);
   });
 
   test("a faster Speed takes fewer days in every mode", async () => {

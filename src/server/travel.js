@@ -17,7 +17,7 @@ export const MEANS = {
   walk: { label: "Walk", mph: 3, hoursPerDay: 8 },
   horse: { label: "Ride", mph: 4, hoursPerDay: 8 },
   ship: { label: "Sail", mph: 4, hoursPerDay: 24 },
-  train: { label: "Train", mph: 30, hoursPerDay: 16 },
+  train: { label: "Train", mph: 35, hoursPerDay: 16 },
 };
 
 // Hours on the move each day: the traveller chooses. 8 is the Pathfinder

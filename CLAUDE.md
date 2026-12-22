@@ -90,7 +90,7 @@ order:
   A "Travel speed" slider sets the Speed in feet of what the mode mainly
   travels by; choosing a mode sets its range and default: walking 10 to 60
   in steps of 5 (default 30), horse 20 to 80 in steps of 5 (default 40),
-  train 100 to 600 in steps of 10 (default 300). The ranges are in
+  train 100 to 600 in steps of 10 (default 350). The ranges are in
   `src/shared/speeds.js`. Rides to stations and ships keep their own pace.
   A slider sets the hours of travel per day (1 to 16). Choosing a mode sets
   it: 16 for train, 8 for walking or horseback. In train mode it is how long
@@ -180,7 +180,7 @@ These were agreed while building the first version; see PLAN.md for detail.
   Off-road, difficult terrain (hills, forest, desert) halves speed and
   greater difficult terrain (mountains, swamp) cuts it to a third; roads
   take away half of the penalty. Ships sail at 4 mph around the clock.
-  Trains run at 30 mph (Speed 300) for 16 hours a day by default on a rail
+  Trains run at 35 mph (Speed 350) for 16 hours a day by default on a rail
   network invented for this map; they slow on harder ground (hills to 80%,
   forest and desert 90%, swamp 70%, mountains 50%). Train journeys reach
   stations on horseback at 4 mph. Routes minimise

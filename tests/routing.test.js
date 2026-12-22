@@ -51,12 +51,12 @@ describe("travel model", () => {
     expect(meansFor("horse", "rail")).toBeNull();
     expect(meansFor("train", "rail")).toBe("train");
     expect(meansFor("train", "road")).toBe("horse");
-    expect(legTime("train", "rail", { plains: 480 }).days).toBeCloseTo(1);
+    expect(legTime("train", "rail", { plains: 560 }).days).toBeCloseTo(1);
   });
 
   test("the heuristic speed is the fastest available", () => {
     expect(bestMilesPerDay("walk")).toBe(96);
-    expect(bestMilesPerDay("train")).toBe(480);
+    expect(bestMilesPerDay("train")).toBe(560);
   });
 });
 
@@ -98,7 +98,7 @@ describe("route search", () => {
   test("train mode takes the railway", () => {
     const r = findRoute(graph, "a", "c", "train");
     expect(r.steps[0].means).toBe("train");
-    expect(r.hours).toBeCloseTo(200 / 30, 1);
+    expect(r.hours).toBeCloseTo(200 / 35, 1);
   });
 
   test("routes run in reverse along the same ways", () => {

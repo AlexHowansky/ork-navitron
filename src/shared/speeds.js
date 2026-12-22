@@ -5,8 +5,8 @@
 export const SPEEDS = {
   walk: { min: 10, max: 60, step: 5, default: 30 },
   horse: { min: 20, max: 80, step: 5, default: 40 },
-  // Trains are this map's invention; 300 is 30 mph.
-  train: { min: 100, max: 600, step: 10, default: 300 },
+  // Trains are this map's invention; 350 is 35 mph.
+  train: { min: 100, max: 600, step: 10, default: 350 },
 };
 
 // True when `speed` is one the mode's slider can be set to.
