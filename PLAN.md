@@ -61,7 +61,7 @@ Decisions you confirmed:
     dark themes, plus the Leaflet CSS.
   - `main.js`: bootstraps the app.
   - `map.js`: map setup, zoom limits, scale bar, cursor coordinates.
-  - `layers.js`: the political, geographic and underlay layers, the layer
+  - `layers.js`: the city, border, geographic and underlay layers, the layer
     toggles, labels by zoom level, and popups.
   - `search.js`: search box with autocomplete; selecting a result flies the
     map to the place.
@@ -109,7 +109,8 @@ Decisions you confirmed:
 - The map fills the viewport.
 - A floating left panel holds the search box and directions tabs, about
   22–26rem wide. It grows wider before it would ever scroll.
-- Top right: the layer toggles (Political, Geographic, Satellite when present)
+- Top right: the layer toggles (Cities, Borders, Geographic, Roads and rail,
+  Satellite when present)
   and the theme selector (light/dark/system).
 - Bottom right: zoom +/− and a fit-to-region button. Bottom left: scale bar and
   cursor coordinates.

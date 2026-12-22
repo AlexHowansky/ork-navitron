@@ -1,5 +1,5 @@
-// Map layers: base (sea, land, lakes), political, geographic, roads and rail,
-// and the optional raster underlay. Also keeps an index of features so that
+// Map layers: base (sea, land, lakes), cities, borders, geographic, roads and
+// rail, and the optional raster underlay. Also keeps an index of features so that
 // search results can fly to them and open their popups.
 
 import L from "leaflet";
@@ -89,12 +89,18 @@ export async function loadLayers(map, { onCityAction }) {
       (f) => popupBody(f.properties.name, "Lake")),
   ]).addTo(map);
 
-  const political = L.layerGroup([
+  const borders = L.layerGroup([
     geo(data.nations, "nations", (f) => ({
       className: `map-nation ${f.properties.colour === null
         ? "nation-wild" : `nation-c${f.properties.colour}`}`,
     }), (f) => popupBody(f.properties.name, f.properties.government,
       h("p", {}, f.properties.blurb))),
+    ...data.nations.features.map((f) =>
+      label(f.properties.name, f.properties.label,
+        `label-nation ${f.properties.minor ? "label-minor" : ""}`)),
+  ]);
+
+  const cities = L.layerGroup([
     L.geoJSON(data.cities, {
       pane: "cities",
       coordsToLatLng,
@@ -119,9 +125,6 @@ export async function loadLayers(map, { onCityAction }) {
         index.set(p.id, { feature, layer });
       },
     }),
-    ...data.nations.features.map((f) =>
-      label(f.properties.name, f.properties.label,
-        `label-nation ${f.properties.minor ? "label-minor" : ""}`)),
     ...data.cities.features.map((f) =>
       label(f.properties.name, f.properties.label,
         `label-city label-${f.properties.kind}`)),
@@ -158,7 +161,7 @@ export async function loadLayers(map, { onCityAction }) {
   // The toggles decide what is shown, starting from their default state in
   // the page. Each feature remembers its toggle, so that a search result on
   // a hidden layer can switch it back on.
-  const groups = { political, geographic, routes };
+  const groups = { cities, borders, geographic, routes };
   for (const [name, group] of Object.entries(groups)) {
     const box = $(`#layer-${name}`);
     const sync = () => {

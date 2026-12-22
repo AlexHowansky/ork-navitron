@@ -57,11 +57,12 @@ order:
 
 * Implement pan/zoom controls.
 
-* The map opens with the satellite image and roads and rail on, and the
-  political and geographic layers off. A search result on a layer that is
+* The map opens with the satellite image, cities, and roads and rail on, and
+  the borders and geographic layers off. A search result on a layer that is
   off switches that layer on. Lakes lie under the satellite image.
 
-* Implement a layer with political entities like borders, countries, cities.
+* Implement a "Cities" layer with the cities and their names, and a separate
+  "Borders" layer with the countries, their borders and their names.
 
 * Implement a layer with geographical entities like mountain ranges, rivers,
   seas.
