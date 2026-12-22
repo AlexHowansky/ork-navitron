@@ -10,22 +10,28 @@ import { log } from "./log.js";
 
 const SATELLITE_OPACITY = 0.85;
 
-// The upscaled tiles' folder, or null when there are none or they were made
-// from another image or to another layout.
-function findTiles(root, image) {
-  const dir = join(root, TILES_DIR);
-  const meta = join(dir, "meta.json");
-  if (!existsSync(meta)) return null;
+// Whether there are upscaled tiles made from the image as it is now, to the
+// present layout. `bun run upscale` writes meta.json last, so tiles that have
+// one are complete.
+export function tilesAreCurrent(root) {
+  const image = join(root, SATELLITE_IMAGE);
+  const meta = join(root, TILES_DIR, "meta.json");
+  if (!existsSync(image) || !existsSync(meta)) return false;
   const { size, mtimeMs } = statSync(image);
   const wanted = { source: { size, mtimeMs }, bounds: SATELLITE_BOUNDS,
     tiles: TILES };
   try {
-    if (Bun.deepEquals(JSON.parse(readFileSync(meta, "utf8")), wanted)) {
-      return dir;
-    }
+    return Bun.deepEquals(JSON.parse(readFileSync(meta, "utf8")), wanted);
   } catch {
-    // Unreadable is as good as out of date.
+    return false; // Unreadable is as good as out of date.
   }
+}
+
+// The upscaled tiles' folder, or null when there are none that can be used.
+function findTiles(root) {
+  const dir = join(root, TILES_DIR);
+  if (!existsSync(join(dir, "meta.json"))) return null;
+  if (tilesAreCurrent(root)) return dir;
   log.warn("Satellite tiles are out of date: run `bun run upscale`",
     { folder: TILES_DIR });
   return null;
@@ -36,7 +42,7 @@ function findTiles(root, image) {
 export function findUnderlay(root) {
   const file = join(root, SATELLITE_IMAGE);
   const found = existsSync(file);
-  const tilesDir = found ? findTiles(root, file) : null;
+  const tilesDir = found ? findTiles(root) : null;
   log.info("Satellite image", { file: SATELLITE_IMAGE, found,
     tiles: !!tilesDir });
   if (!found) return null;

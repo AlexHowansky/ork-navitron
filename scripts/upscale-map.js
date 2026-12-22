@@ -4,6 +4,7 @@
 //   bun scripts/upscale-map.js
 //
 // Reads data/satellite.jpg, which it never changes, and writes data/tiles/.
+// Does nothing when the tiles there were already made from that image.
 // The model is downloaded once into data/models/ and runs on this computer:
 // the image is not sent anywhere. Needs ImageMagick 7.
 
@@ -11,6 +12,7 @@ import { existsSync, mkdirSync, renameSync, rmSync, statSync }
   from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join } from "node:path";
+import { tilesAreCurrent } from "../src/server/underlay.js";
 import { MAP_HEIGHT, MAP_WIDTH } from "../src/shared/geo.js";
 import {
   SATELLITE_BOUNDS, SATELLITE_IMAGE, TILES, TILES_DIR,
@@ -246,6 +248,11 @@ async function writeTiles(big, dir) {
 }
 
 async function main() {
+  if (tilesAreCurrent(ROOT)) {
+    log("The satellite image is already upscaled: nothing to do. To upscale "
+      + "it again, delete the folder first", { folder: TILES_DIR });
+    return;
+  }
   const image = await readImage();
   log("Read satellite image", { image: SATELLITE_IMAGE,
     size: `${image.w}x${image.h}` });

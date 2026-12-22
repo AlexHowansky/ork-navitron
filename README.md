@@ -61,7 +61,9 @@ This needs [ImageMagick](https://imagemagick.org) 7, takes a few minutes and
 runs on your own computer: apart from downloading
 a 5 MB model the first time, it uses no network. The result goes into
 `data/tiles/`, and the original is not changed. Run it again if you replace
-the image. The finest texture is the model's guess, not real detail.
+the image; if the tiles are already up to date it does nothing. To upscale
+again anyway, delete `data/tiles/` first. The finest texture is the model's
+guess, not real detail.
 
 The image and its tiles are ignored by git: please don't commit or share them.
 Anyone who can reach your server can download the

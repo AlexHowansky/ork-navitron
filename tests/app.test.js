@@ -9,7 +9,7 @@ import { createApp, ftsQuery } from "../src/server/app.js";
 import { openDatabase } from "../src/server/db.js";
 import { buildGraph } from "../src/server/routing.js";
 import { seed } from "../src/server/seed.js";
-import { findUnderlay } from "../src/server/underlay.js";
+import { findUnderlay, tilesAreCurrent } from "../src/server/underlay.js";
 import { MAP_HEIGHT, MAP_WIDTH } from "../src/shared/geo.js";
 import { SATELLITE_BOUNDS, TILES } from "../src/shared/satellite.js";
 
@@ -104,6 +104,24 @@ describe("satellite image", () => {
     expect(layer.url).toBe("/underlay/satellite.jpg");
     expect(layer.tiles).toBeUndefined();
     expect((await ask(a, "/underlay/tiles/5/23/33.webp")).status).toBe(404);
+  });
+
+  test("tiles are current only for the image they were made from", () => {
+    const root = mkdtempSync(join(dir, "root-"));
+    mkdirSync(join(root, "data", "tiles"), { recursive: true });
+    const image = join(root, "data", "satellite.jpg");
+    const meta = join(root, "data", "tiles", "meta.json");
+    expect(tilesAreCurrent(root)).toBe(false);
+    writeFileSync(image, "sat");
+    expect(tilesAreCurrent(root)).toBe(false);
+    const { size, mtimeMs } = statSync(image);
+    writeFileSync(meta, JSON.stringify({ source: { size, mtimeMs },
+      bounds: SATELLITE_BOUNDS, tiles: TILES }));
+    expect(tilesAreCurrent(root)).toBe(true);
+    writeFileSync(image, "another");
+    expect(tilesAreCurrent(root)).toBe(false);
+    writeFileSync(meta, "{");
+    expect(tilesAreCurrent(root)).toBe(false);
   });
 
   test("without it there is no layer", async () => {
