@@ -175,11 +175,15 @@
     </div>
   </div>
 
-  <!-- Ruler and zoom -->
+  <!-- Map tools and zoom -->
   <div class="absolute bottom-6 right-3 z-[1000] flex flex-col gap-2">
     <button id="ruler-toggle" type="button" class="btn btn-square bg-base-100 shadow-xl" aria-pressed="false"
             aria-label="Measure distance" title="Measure distance">
       <i class="fa-solid fa-ruler" aria-hidden="true"></i>
+    </button>
+    <button id="radius-toggle" type="button" class="btn btn-square bg-base-100 shadow-xl" aria-pressed="false"
+            aria-label="Draw a radius" title="Draw a radius">
+      <i class="fa-solid fa-circle-dot" aria-hidden="true"></i>
     </button>
     <div class="join join-vertical shadow-xl" role="group" aria-label="Zoom">
       <button id="zoom-in" type="button" class="btn join-item btn-square bg-base-100" aria-label="Zoom in" title="Zoom in">
@@ -198,6 +202,17 @@
   <!-- What the ruler is waiting for, or what it measured -->
   <p id="ruler-status" role="status"
      class="invisible pointer-events-none absolute bottom-16 left-3 z-[1000] rounded-box bg-base-100 px-3 py-1.5 text-sm shadow md:bottom-3 md:left-1/2 md:-translate-x-1/2"></p>
+
+  <!-- The radius tool's circle: how big, and around what -->
+  <div id="radius-panel" role="group" aria-label="Radius"
+       class="invisible absolute bottom-16 left-3 z-[1000] flex max-w-[calc(100vw-5.5rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-box bg-base-100 px-3 py-1.5 text-sm shadow md:bottom-3 md:left-1/2 md:w-max md:-translate-x-1/2">
+    <label class="input input-sm w-36">
+      <input id="radius-miles" type="number" min="1" max="2000" step="any" disabled
+             class="grow" aria-label="Radius in miles" aria-describedby="radius-status">
+      <span class="label">miles</span>
+    </label>
+    <p id="radius-status" role="status"></p>
+  </div>
 
   <!-- Scale and coordinates -->
   <div class="absolute bottom-3 left-3 z-[1000] flex items-end gap-3 rounded-box bg-base-100/85 px-3 py-1.5 text-xs shadow">

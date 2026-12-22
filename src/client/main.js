@@ -4,6 +4,7 @@ import { $ } from "./dom.js";
 import { loadLayers } from "./layers.js";
 import { installErrorReporting, log } from "./log.js";
 import { createMap, initMapControls } from "./map.js";
+import { initRadius } from "./radius.js";
 import { initRuler } from "./ruler.js";
 import { initSearch } from "./search.js";
 import { initTheme } from "./theme.js";
@@ -42,10 +43,12 @@ const selectTab = initTabs();
 const map = createMap();
 initMapControls(map);
 initRuler(map);
+let index = new Map();
+initRadius(map, () => index);
 const cityAction = initDirections(map, { selectTab });
 
 try {
-  const { index } = await loadLayers(map, { onCityAction: cityAction });
+  ({ index } = await loadLayers(map, { onCityAction: cityAction }));
   initSearch(map, index);
 } catch (err) {
   log.error("Could not load the map", err);

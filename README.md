@@ -11,6 +11,8 @@ Garund, with 137 cities and 42 nations.
   roads and rail, and an optional satellite image.
 - **Search** for cities, nations, seas, mountains and more.
 - **Ruler** that measures the straight-line distance between two points.
+- **Radius** tool that draws a circle of so many miles around a city or any
+  other point.
 - **Directions** between cities on foot, on horseback or by train. Travel
   times depend on distance, terrain, your Speed and how many hours you travel
   each day, and you can choose to avoid water.

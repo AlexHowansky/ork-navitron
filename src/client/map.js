@@ -26,7 +26,7 @@ const PANES = {
   land: 300, lakes: 310, underlay: 320, terrain: 340, nations: 360,
   water: 380, roads: 400, route: 440,
   // City names can be clicked, so they lie under the dots, which come first.
-  cityLabels: 450, cities: 460, labels: 480, ruler: 490,
+  cityLabels: 450, cities: 460, labels: 480, tools: 490,
 };
 
 function zoomBand(zoom) {
@@ -53,7 +53,7 @@ export function createMap() {
   for (const [name, z] of Object.entries(PANES)) {
     const pane = map.createPane(name);
     pane.style.zIndex = String(z);
-    if (name === "labels" || name === "ruler") {
+    if (name === "labels" || name === "tools") {
       pane.style.pointerEvents = "none";
     }
   }

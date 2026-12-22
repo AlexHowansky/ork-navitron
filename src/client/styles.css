@@ -155,27 +155,28 @@
 }
 .label-terrain > span { font-style: italic; font-size: 0.72rem; opacity: 0.8; }
 
-/* The ruler. While it is on, every click goes to the map itself. */
+/* The ruler and radius tools. While one is on, every click goes to the map itself. */
 #map.map-measuring { cursor: crosshair; }
 #map.map-measuring .leaflet-interactive { pointer-events: none; }
-.map-ruler-casing {
+.map-tool-casing {
   fill: none;
   stroke: var(--color-base-100);
   stroke-width: 6;
 }
-.map-ruler {
+.map-tool-line {
   fill: none;
   stroke: var(--color-success);
   stroke-width: 2.5;
-  stroke-dasharray: 8 5;
 }
-.map-ruler-end {
+.map-ruler { stroke-dasharray: 8 5; }
+.map-radius { fill: var(--color-success); fill-opacity: 0.15; }
+.map-tool-dot {
   fill: var(--color-success);
   fill-opacity: 1;
   stroke: var(--color-base-100);
   stroke-width: 2;
 }
-.label-ruler > span {
+.label-tool > span {
   /* Clear of the line, so that a short one is not hidden. */
   transform: translate(-50%, calc(-100% - 0.6rem));
   padding: 0.15rem 0.5rem;

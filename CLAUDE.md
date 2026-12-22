@@ -110,6 +110,19 @@ order:
   screen says what to do or what was measured. The button or Escape turns the
   ruler off and removes the line.
 
+* Implement a radius tool that shows what lies within so many miles of a
+  place. Its button sits below the ruler's, and it works like the ruler: the
+  first click drops the centre, the circle then follows the pointer with its
+  radius as a label, the second click sets the radius, and the next starts
+  again. A first click on a city (its dot or its name) centres the circle on
+  the city exactly. A panel at the foot of the screen names the city, says
+  what to do and shows the radius, which can also be typed there once there
+  is a centre (1 to 2,000 miles). A typed radius stops the circle following
+  the pointer, and moves the map if the circle would be cut off or too small
+  to see. The button or Escape turns the tool off and removes the circle.
+  Only one of the ruler and the radius tool is on at a time; what they share
+  is in `src/client/tools.js`.
+
 ## Implementation decisions
 
 These were agreed while building the first version; see PLAN.md for detail.
