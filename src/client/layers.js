@@ -1,4 +1,4 @@
-// Map layers: base (sea, land, lakes), cities, borders, geographic, roads and
+// Map layers: base (sea, land, lakes), cities, borders, geographic, roads,
 // rail, and the optional raster underlay. Also keeps an index of features so that
 // search results can fly to them and open their popups.
 
@@ -156,16 +156,18 @@ export async function loadLayers(map, { onCityAction }) {
       ? h("p", { class: "text-xs text-base-content/70" },
         "Railways are an invention of this map.")
       : null);
-  const routes = L.layerGroup([
+  const roads = L.layerGroup([
     geo(data.roads, "roads", (f) => ({ className: `map-${f.properties.kind}` }),
       wayPopup),
-    geo(data.rail, "roads", () => ({ className: "map-rail" }), wayPopup),
+  ]);
+  const rail = L.layerGroup([
+    geo(data.rail, "rail", () => ({ className: "map-rail" }), wayPopup),
   ]);
 
   // The toggles decide what is shown, starting from their default state in
   // the page. Each feature remembers its toggle, so that a search result on
   // a hidden layer can switch it back on.
-  const groups = { cities, borders, geographic, routes };
+  const groups = { cities, borders, geographic, roads, rail };
   for (const [name, group] of Object.entries(groups)) {
     const box = $(`#layer-${name}`);
     const sync = () => {

@@ -8,7 +8,7 @@ Garund, with 137 cities and 42 nations.
 
 - **Pan and zoom** around the map, with a scale bar in miles.
 - **Layers** you can switch on and off: cities, borders, geographic features,
-  roads and rail, and an optional satellite image.
+  roads, rail, and an optional satellite image.
 - **Search** for cities, nations, seas, mountains and more.
 - **Ruler** that measures the straight-line distance between two points.
 - **Radius** tool that draws a circle of so many miles around a city or any
@@ -32,7 +32,8 @@ Then open <http://localhost:3000>. The first start takes a few seconds longer
 while the map database is built.
 
 To get directions, open the **Directions** tab and choose two cities, or click
-a city on the map and use the buttons in its popup.
+a city on the map and use the buttons in its popup. To travel by train, switch
+on the **Rail** layer first.
 
 ## The satellite layer
 

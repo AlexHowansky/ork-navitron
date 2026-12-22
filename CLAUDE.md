@@ -57,12 +57,17 @@ order:
 
 * Implement pan/zoom controls.
 
-* The map opens with the satellite image, cities, and roads and rail on, and
-  the borders and geographic layers off. A search result on a layer that is
+* The map opens with the satellite image, cities and roads on, and the
+  borders, geographic and rail layers off. A search result on a layer that is
   off switches that layer on. Lakes lie under the satellite image.
 
 * Implement a "Cities" layer with the cities and their names, and a separate
   "Borders" layer with the countries, their borders and their names.
+
+* Roads (with trails and sea crossings) and rail are separate layers, "Roads"
+  and "Rail". While the Rail layer is off, the Train travel mode is not
+  offered on the directions tab; if it was the chosen mode, the mode goes
+  back to horseback and the route is worked out again.
 
 * Implement a layer with geographical entities like mountain ranges, rivers,
   seas.

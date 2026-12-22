@@ -114,6 +114,20 @@ export function initDirections(map, { selectTab }) {
   }
   setMode(mode);
 
+  // Trains are offered only while the railways are shown. Hiding them during
+  // a train journey goes back to the horse, the mode the app starts in.
+  const railBox = $("#layer-rail");
+  const syncTrain = () => {
+    modeButtons.find((b) => b.dataset.mode === "train")
+      .classList.toggle("hidden", !railBox.checked);
+    if (!railBox.checked && mode === "train") {
+      setMode("horse");
+      recalculate();
+    }
+  };
+  railBox.addEventListener("change", syncTrain);
+  syncTrain();
+
   const speedInput = $("#route-speed");
   const speedValue = $("#route-speed-value");
   const showSpeed = () => {
