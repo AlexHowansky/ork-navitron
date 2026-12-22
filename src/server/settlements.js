@@ -13,7 +13,6 @@ const NUDGE_MILES = 25;
 // An article may mention a nation far away: believe it only near one of that
 // nation's own cities.
 const HINT_MILES = 200;
-const MIN_PAIRS = 30;
 
 // Our cities that the wiki lists under another name.
 const ALIASES = {
@@ -51,80 +50,6 @@ export function readRecords(collection) {
   return out;
 }
 
-// Least squares by the normal equations, solved by elimination.
-function leastSquares(rows, values) {
-  const n = rows[0].length;
-  const m = Array.from({ length: n }, (_, i) => [
-    ...Array.from({ length: n }, (_, j) =>
-      rows.reduce((s, r) => s + r[i] * r[j], 0)),
-    rows.reduce((s, r, k) => s + r[i] * values[k], 0),
-  ]);
-  for (let i = 0; i < n; i++) {
-    let p = i;
-    for (let r = i + 1; r < n; r++) {
-      if (Math.abs(m[r][i]) > Math.abs(m[p][i])) p = r;
-    }
-    [m[i], m[p]] = [m[p], m[i]];
-    for (let r = 0; r < n; r++) {
-      if (r === i) continue;
-      const f = m[r][i] / m[i][i];
-      for (let c = i; c <= n; c++) m[r][c] -= f * m[i][c];
-    }
-  }
-  return m.map((r, i) => r[n] / r[i]);
-}
-
-// The terms of a cubic in longitude and latitude, scaled to about -1 to 1.
-function cubicTerms([lon, lat]) {
-  const a = lon / 20, b = (lat - 30) / 20;
-  const out = [];
-  for (let i = 0; i <= 3; i++) {
-    for (let j = 0; i + j <= 3; j++) out.push(a ** i * b ** j);
-  }
-  return out;
-}
-
-// Finds how to get from their coordinates to ours, from places known on
-// both: pairs of { from: [lon, lat], to: [x, y] }. A cubic takes care of the
-// overall difference between the maps, leaving out places the two disagree
-// on; what is left over is evened out by the nearest known places.
-export function fitWarp(pairs) {
-  if (pairs.length < MIN_PAIRS) {
-    throw new Error("Too few known cities to line the two maps up.");
-  }
-  const dot = (v, c) => v.reduce((s, x, i) => s + x * c[i], 0);
-  let kept = pairs;
-  let cubic;
-  for (let pass = 0; pass < 8; pass++) {
-    const rows = kept.map((p) => cubicTerms(p.from));
-    const cx = leastSquares(rows, kept.map((p) => p.to[0]));
-    const cy = leastSquares(rows, kept.map((p) => p.to[1]));
-    cubic = (from) => {
-      const v = cubicTerms(from);
-      return [dot(v, cx), dot(v, cy)];
-    };
-    const errors = pairs.map((p) => distance(cubic(p.from), p.to));
-    const median = [...errors].sort((a, b) => a - b)[errors.length >> 1];
-    kept = pairs.filter((_, i) => errors[i] < Math.max(4 * median, 20));
-  }
-  const known = kept.map((p) => {
-    const at = cubic(p.from);
-    return { at, dx: p.to[0] - at[0], dy: p.to[1] - at[1] };
-  });
-  const warp = (from) => {
-    const [x, y] = cubic(from);
-    let w = 0, dx = 0, dy = 0;
-    for (const k of known) {
-      const weight = 1 / (distance([x, y], k.at) ** 2 + 400);
-      w += weight;
-      dx += weight * k.dx;
-      dy += weight * k.dy;
-    }
-    return [x + dx / w, y + dy / w];
-  };
-  return { warp, used: kept.length };
-}
-
 // The nearest dry spot to a point, a little inland where there is room.
 // Points with no land nearby stay where they are.
 export function nudgeToLand(at, isLand) {
@@ -157,28 +82,69 @@ function nationHint(text, at, nations, cities) {
   return near ? said[0].id : null;
 }
 
-export function convertSettlements(collection, { cities, nations, land,
-  lakes, width, height }) {
-  const records = readRecords(collection);
+// The wiki's records of our own cities, and the places that are new to us.
+export function matchCities(records, cities) {
   const ours = new Map(cities.map((c) => [normalise(c.name), c]));
   const byId = new Map(cities.map((c) => [c.id, c]));
-  const match = (r) => ours.get(normalise(r.name)) ?? byId.get(ALIASES[r.name]);
-
-  const pairs = [];
-  const fresh = [];
+  const pairs = [], fresh = [];
   for (const r of records) {
-    const city = match(r);
-    if (city) pairs.push({ from: r.at, to: city.at });
+    const city = ours.get(normalise(r.name)) ?? byId.get(ALIASES[r.name]);
+    if (city) pairs.push({ id: city.id, from: r.at, to: city.at });
     else fresh.push(r);
   }
-  const { warp, used } = fitWarp(pairs);
+  return { pairs, fresh };
+}
 
-  const isLand = (p) => p[0] >= 0 && p[1] >= 0 && p[0] <= width
-    && p[1] <= height && land.some((g) => pointInGeometry(p, g))
+const round = (at) => at.map((v) => Math.round(v * 10) / 10);
+
+// How far things near a point of our map have moved, from the cities that
+// were: { from: [x, y], to: [x, y] }. The nearest count the most.
+function shiftNear(moves) {
+  return (at) => {
+    let w = 0, dx = 0, dy = 0;
+    for (const m of moves) {
+      const weight = 1 / (distance(at, m.from) ** 2 + 400);
+      w += weight;
+      dx += weight * (m.to[0] - m.from[0]);
+      dy += weight * (m.to[1] - m.from[1]);
+    }
+    return w ? [at[0] + dx / w, at[1] + dy / w] : at;
+  };
+}
+
+// Our cities at the wiki's positions: { id: [x, y] }. Those it does not list,
+// or has past the edge of our map, move along with their neighbours.
+export function moveCities(cities, pairs, warp, { isLand, inside }) {
+  const moved = {};
+  const moves = [];
+  for (const p of pairs) {
+    const spot = warp(p.from);
+    if (!inside(spot)) continue;
+    moved[p.id] = round(nudgeToLand(spot, isLand));
+    moves.push({ from: p.to, to: moved[p.id] });
+  }
+  const shift = shiftNear(moves);
+  for (const c of cities) {
+    if (moved[c.id]) continue;
+    const spot = shift(c.at);
+    moved[c.id] = inside(spot) ? round(nudgeToLand(spot, isLand)) : c.at;
+  }
+  return moved;
+}
+
+export function convertSettlements(collection, { cities, nations, land,
+  lakes, width, height, warpFrom }) {
+  const { pairs, fresh } = matchCities(readRecords(collection), cities);
+  const warp = warpFrom(pairs);
+  const inside = ([x, y]) => x >= 0 && y >= 0 && x <= width && y <= height;
+  const isLand = (p) => inside(p) && land.some((g) => pointInGeometry(p, g))
     && !lakes.some((g) => pointInGeometry(p, g));
-  const taken = new Set(byId.keys());
+  const moved = moveCities(cities, pairs, warp, { isLand, inside });
+  const placed = cities.map((c) => ({ ...c, at: moved[c.id] }));
+
+  const taken = new Set(cities.map((c) => c.id));
   const settlements = [];
-  // The cubic means nothing far outside the area it was fitted on.
+  // The warp means nothing far outside the area it was fitted on.
   const lons = pairs.map((p) => p.from[0]), lats = pairs.map((p) => p.from[1]);
   const inReach = ([lon, lat]) =>
     lon > Math.min(...lons) - 6 && lon < Math.max(...lons) + 6
@@ -186,17 +152,15 @@ export function convertSettlements(collection, { cities, nations, land,
   for (const r of fresh.sort((a, b) => a.name.localeCompare(b.name, "en"))) {
     if (!inReach(r.at)) continue;
     const spot = warp(r.at);
-    if (spot[0] < 0 || spot[1] < 0 || spot[0] > width || spot[1] > height) {
-      continue;
-    }
-    const at = nudgeToLand(spot, isLand).map((v) => Math.round(v * 10) / 10);
+    if (!inside(spot)) continue;
+    const at = round(nudgeToLand(spot, isLand));
     const base = slug(r.name);
     let id = base;
     for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
     taken.add(id);
-    const nation = nationHint(r.text, at, nations, cities);
+    const nation = nationHint(r.text, at, nations, placed);
     settlements.push({ id, name: r.name, rank: r.rank, at,
       ...(nation ? { nation } : {}), link: r.link });
   }
-  return { settlements, known: pairs.length, used };
+  return { settlements, moved, known: pairs.length };
 }

@@ -62,10 +62,12 @@ and restart the server:
 bun run import-cities
 ```
 
-It downloads the settlement list of the
-[PathfinderWiki mapping project](https://github.com/pf-wikis/mapping) and
-writes `data/geo/settlements.json`. Run it again to update the list, or delete
-the file and restart to go back to 137 cities.
+It downloads the settlement list and the coastlines of the
+[PathfinderWiki mapping project](https://github.com/pf-wikis/mapping) (about
+12 MB) and writes `data/geo/settlements.json`. It also moves the 137 cities to
+where that project has them, and the borders, roads and rail follow. Run it
+again to update the list, or delete the file and restart to go back to the
+137 cities in their original places.
 
 - **License:** the list is by the PathfinderWiki contributors, under
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), not
@@ -73,7 +75,8 @@ the file and restart to go back to 137 cities.
   them and share under the same terms. That is why it is not included and is
   ignored by git: please don't commit it.
 - **Positions are approximate.** Their map is drawn differently from this one,
-  so places are shifted to fit, and are typically 20 miles or so off.
+  so places are shifted to make the coasts and lakes of the two match. That is
+  good to a few miles near a shore, and less certain far inland.
 - **The trails and sea crossings to them are invented** by this map, so that
   directions work everywhere.
 

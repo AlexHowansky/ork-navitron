@@ -108,10 +108,12 @@ export async function seed(target = DB_PATH,
   const geo = await readJson("geography.json");
   const routes = await readJson("routes.json");
   const traced = await readJson("traced.json");
-  // They are not anchors for the nations, so the borders stay as they are.
+  // Imported places are not anchors for the nations. Our own cities are, and
+  // the import also moves those, so the borders shift with them.
   const imported = settlementsPath && existsSync(settlementsPath);
-  const settlements = imported
-    ? (await Bun.file(settlementsPath).json()).settlements : [];
+  const { settlements, cities: moved = {} } = imported
+    ? await Bun.file(settlementsPath).json() : { settlements: [] };
+  for (const c of cities) c.at = moved[c.id] ?? c.at;
 
   // Traced outlines are pixel-stepped: round them a little. Hand-drawn
   // shapes get a stronger rounding.

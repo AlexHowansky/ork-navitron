@@ -190,7 +190,15 @@ function ringsOf(geometry) {
 export function rasterize(geometries, cols, rows, cell, value, grid) {
   for (const geometry of geometries) {
     const rings = ringsOf(geometry);
-    for (let r = 0; r < rows; r++) {
+    let top = Infinity, bottom = -Infinity;
+    for (const ring of rings) {
+      for (const [, y] of ring) {
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+      }
+    }
+    const last = Math.min(rows - 1, Math.floor(bottom / cell));
+    for (let r = Math.max(0, Math.floor(top / cell)); r <= last; r++) {
       const y = (r + 0.5) * cell;
       const xs = [];
       for (const ring of rings) {

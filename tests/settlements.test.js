@@ -12,7 +12,7 @@ import {
 import { buildGraph, findRoute } from "../src/server/routing.js";
 import { hasSettlements, seed } from "../src/server/seed.js";
 import {
-  convertSettlements, fitWarp, nudgeToLand, readRecords,
+  convertSettlements, nudgeToLand, readRecords,
 } from "../src/server/settlements.js";
 import { distance } from "../src/shared/geo.js";
 
@@ -42,22 +42,7 @@ describe("reading the list", () => {
   });
 });
 
-describe("lining the maps up", () => {
-  test("recovers positions despite a few misplaced cities", () => {
-    const pairs = grid.map((from) => ({ from, to: truth(from) }));
-    pairs[10].to = [0, 0];
-    pairs[30].to = [2400, 0];
-    const { warp, used } = fitWarp(pairs);
-    expect(used).toBe(pairs.length - 2);
-    for (const p of [[2, 12], [-7, 33], [11, 41]]) {
-      expect(distance(warp(p), truth(p))).toBeLessThan(2);
-    }
-  });
-
-  test("refuses to guess from too few cities", () => {
-    expect(() => fitWarp([])).toThrow(/Too few/);
-  });
-
+describe("moving ashore", () => {
   test("places just off the coast move ashore, others stay", () => {
     const isLand = ([x]) => x >= 100;
     expect(isLand(nudgeToLand([90, 50], isLand))).toBe(true);
@@ -72,13 +57,40 @@ describe("converting the list", () => {
       at: truth(g) })),
     { id: "eleder", name: "Eleder", nation: "n", at: truth([0, 21]) },
   ];
-  const convert = (extra) => convertSettlements({ features: [
+  const run = (extra) => convertSettlements({ features: [
     ...grid.map((g, i) => record(`City ${i}`, g)), ...extra,
   ] }, {
     cities, nations: [{ id: "n", name: "The Nation" }, { id: "g", name: "Geb" }],
     land: [polygonFromRing([[0, 0], [2400, 0], [2400, 3400], [0, 3400]])],
-    lakes: [], width: 2400, height: 3400,
-  }).settlements;
+    lakes: [], width: 2400, height: 3400, warpFrom: () => truth,
+  });
+  const convert = (extra) => run(extra).settlements;
+
+  test("moves our cities to where the list has them", () => {
+    const { moved, known } = run([record("Eleder", [3, 24])]);
+    expect(known).toBe(cities.length);
+    expect(distance(moved.eleder, truth([3, 24]))).toBeLessThan(0.1);
+    expect(distance(moved.c5, truth(grid[5]))).toBeLessThan(0.1);
+  });
+
+  test("moves cities it does not list along with their neighbours", () => {
+    const shifted = ([lon, lat]) => {
+      const [x, y] = truth([lon, lat]);
+      return [x + 30, y - 10];
+    };
+    const { moved } = convertSettlements({ features:
+      grid.map((g, i) => record(`City ${i}`, g)) }, {
+      cities, nations: [], lakes: [], width: 2400, height: 3400,
+      land: [polygonFromRing([[0, 0], [2400, 0], [2400, 3400], [0, 3400]])],
+      warpFrom: () => shifted,
+    });
+    expect(distance(moved.eleder, shifted([0, 21]))).toBeLessThan(1);
+  });
+
+  test("a city listed past the edge of our map stays on it", () => {
+    const { moved } = run([record("Eleder", [60, 21])]);
+    expect(distance(moved.eleder, truth([0, 21]))).toBeLessThan(1);
+  });
 
   test("skips our own cities, also under another name", () => {
     expect(convert([record("Çity 3", [1, 1]), record("Anthusis", [0, 21])]))
