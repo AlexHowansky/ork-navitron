@@ -63,6 +63,11 @@ order:
 
 * Implement a "Cities" layer with the cities and their names, and a separate
   "Borders" layer with the countries, their borders and their names.
+  `bun run import-cities` adds about 600 smaller places to the "Cities"
+  layer, the search and the directions. The smallest are of rank `village`,
+  shown only when zoomed in close, as are the trails and sea crossings that
+  lead to nothing but villages. Popups of imported places link to their
+  PathfinderWiki article.
 
 * Roads (with trails and sea crossings) and rail are separate layers, "Roads"
   and "Rail". While the Rail layer is off, the Train travel mode is not
@@ -159,6 +164,16 @@ These were agreed while building the first version; see PLAN.md for detail.
   off the reference maps by hand into the other files in `data/geo/`. Nation
   names follow the Remaster (Gravelands, Sarkoris Scar, Ravounel, Vidrian).
 
+* `bun run import-cities` downloads the settlements of PathfinderWiki's
+  mapping project into `data/geo/settlements.json`. They are licensed CC
+  BY-NC-SA 4.0, so the file is kept out of git and never distributed, and the
+  app runs without it. Their coordinates are warped to ours by a cubic fitted
+  on the cities both maps have, evened out locally: about 20 miles off is
+  typical. Our own cities always win, and imported places never move a
+  border. When seeding, a road within 10 miles is led through the place, or
+  else a trail (or a ship, for islands) joins it to the nearest place, so
+  everywhere can be reached. The tests seed without the file.
+
 * Stack: Bun, vanilla ES modules, Leaflet with `CRS.Simple`, Tailwind v4 and
   daisyUI 5 via `bun-plugin-tailwind`, Font Awesome 7 Free (solid icons only),
   `bun:sqlite`. The client is bundled into `dist/` by `Bun.build` and served
@@ -199,7 +214,7 @@ These were agreed while building the first version; see PLAN.md for detail.
   `src/client/dom.js`), never `innerHTML`.
 
 * Commands: `bun run dev` (rebuilds the client on change), `bun run start`,
-  `bun run seed`, `bun run trace`, `bun run test`.
+  `bun run seed`, `bun run trace`, `bun run import-cities`, `bun run test`.
 
 ## Conclusion
 

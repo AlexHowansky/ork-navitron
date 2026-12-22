@@ -198,7 +198,12 @@
 #map[data-zoom-band="far"] .label-minor { display: none; }
 #map[data-zoom-band="mid"] .label-town,
 #map[data-zoom-band="mid"] .label-terrain { display: none; }
-#map[data-zoom-band="near"] .label-nation > span { opacity: 0.45; }
+#map:not([data-zoom-band="close"])
+  :is(.label-village, .map-city-village, .map-way-minor) {
+  display: none;
+}
+#map:is([data-zoom-band="near"], [data-zoom-band="close"])
+  .label-nation > span { opacity: 0.45; }
 
 /* Leaflet popups drawn in the theme's colours. */
 .leaflet-popup-content-wrapper,

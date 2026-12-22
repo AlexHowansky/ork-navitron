@@ -32,7 +32,8 @@ const PANES = {
 function zoomBand(zoom) {
   if (zoom < -1.5) return "far";
   if (zoom < -0.25) return "mid";
-  return "near";
+  if (zoom < 0.25) return "near";
+  return "close";
 }
 
 export function createMap() {

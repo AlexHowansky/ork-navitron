@@ -1,0 +1,194 @@
+// Importing and linking settlements, on made-up places: the real list is not
+// ours to distribute.
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openDatabase } from "../src/server/db.js";
+import {
+  buildTravelGrid, linkSettlements, polygonFromRing, splitWay,
+} from "../src/server/geobuild.js";
+import { buildGraph, findRoute } from "../src/server/routing.js";
+import { hasSettlements, seed } from "../src/server/seed.js";
+import {
+  convertSettlements, fitWarp, nudgeToLand, readRecords,
+} from "../src/server/settlements.js";
+import { distance } from "../src/shared/geo.js";
+
+const LINK = "https://pathfinderwiki.com/wiki/Test";
+const record = (labels, coordinates, props = {}) => ({
+  type: "Feature", geometry: { type: "Point", coordinates },
+  properties: { labels, link: LINK, size: 2, ...props },
+});
+
+// A gently curved way from their coordinates to ours.
+const truth = ([lon, lat]) =>
+  [1200 + 50 * lon + 0.2 * lon * lat, 2900 - 55 * lat + 0.3 * lon * lon];
+const grid = [];
+for (let lon = -15; lon <= 15; lon += 5) {
+  for (let lat = 5; lat <= 45; lat += 5) grid.push([lon, lat]);
+}
+
+describe("reading the list", () => {
+  test("drops records that cannot be used", () => {
+    const good = record("Good", [1, 2], { size: 0 });
+    const records = readRecords({ features: [good, null, {},
+      record(7, [1, 2]), record("", [1, 2]), record("NaN", ["x", 2]),
+      record("Link", [1, 2], { link: "javascript:alert(1)" }),
+      record("x".repeat(61), [1, 2])] });
+    expect(records.map((r) => [r.name, r.rank])).toEqual([["Good", "major"]]);
+    expect(readRecords({ message: "Not found" })).toEqual([]);
+  });
+});
+
+describe("lining the maps up", () => {
+  test("recovers positions despite a few misplaced cities", () => {
+    const pairs = grid.map((from) => ({ from, to: truth(from) }));
+    pairs[10].to = [0, 0];
+    pairs[30].to = [2400, 0];
+    const { warp, used } = fitWarp(pairs);
+    expect(used).toBe(pairs.length - 2);
+    for (const p of [[2, 12], [-7, 33], [11, 41]]) {
+      expect(distance(warp(p), truth(p))).toBeLessThan(2);
+    }
+  });
+
+  test("refuses to guess from too few cities", () => {
+    expect(() => fitWarp([])).toThrow(/Too few/);
+  });
+
+  test("places just off the coast move ashore, others stay", () => {
+    const isLand = ([x]) => x >= 100;
+    expect(isLand(nudgeToLand([90, 50], isLand))).toBe(true);
+    expect(nudgeToLand([10, 50], isLand)).toEqual([10, 50]);
+    expect(nudgeToLand([150, 50], isLand)).toEqual([150, 50]);
+  });
+});
+
+describe("converting the list", () => {
+  const cities = [
+    ...grid.map((g, i) => ({ id: `c${i}`, name: `City ${i}`, nation: "n",
+      at: truth(g) })),
+    { id: "eleder", name: "Eleder", nation: "n", at: truth([0, 21]) },
+  ];
+  const convert = (extra) => convertSettlements({ features: [
+    ...grid.map((g, i) => record(`City ${i}`, g)), ...extra,
+  ] }, {
+    cities, nations: [{ id: "n", name: "The Nation" }, { id: "g", name: "Geb" }],
+    land: [polygonFromRing([[0, 0], [2400, 0], [2400, 3400], [0, 3400]])],
+    lakes: [], width: 2400, height: 3400,
+  }).settlements;
+
+  test("skips our own cities, also under another name", () => {
+    expect(convert([record("Çity 3", [1, 1]), record("Anthusis", [0, 21])]))
+      .toEqual([]);
+  });
+
+  test("skips places off the map", () => {
+    expect(convert([record("Far", [120, 10])])).toEqual([]);
+  });
+
+  test("gives each place an id of its own", () => {
+    const ids = convert([record("Haven", [1, 11]), record("Haven", [2, 22]),
+      record("Pier's End", [3, 13]), record("City-3!", [1, 30], {})])
+      .map((s) => s.id);
+    expect(ids).toEqual(["haven", "haven-2", "piers-end"]);
+  });
+
+  test("takes the nation from the article when it names one of ours", () => {
+    const [a, b, c] = convert([
+      record("A", [1, 11], { text: "<p>A town in <a>Nation</a>.</p>" }),
+      record("B", [1, 12], { text: "Between Nation and Geb." }),
+      record("C", [1, 13], { text: "Far from Geb." })]);
+    expect(a.nation).toBe("n");
+    expect(b.nation).toBeUndefined();
+    expect(c.nation).toBeUndefined();
+  });
+});
+
+describe("splitting a road", () => {
+  const road = [[0, 0], [50, 0], [100, 0]];
+  test("leads it through a place beside it", () => {
+    const [a, b] = splitWay(road, [50, 5], () => true);
+    expect(a[0]).toEqual([0, 0]);
+    expect(a.at(-1)).toEqual([50, 5]);
+    expect(b[0]).toEqual([50, 5]);
+    expect(b.at(-1)).toEqual([100, 0]);
+  });
+  test("but not over water or past its end", () => {
+    expect(splitWay(road, [50, 5], ([, y]) => y < 2)).toBeNull();
+    expect(splitWay(road, [105, 0], () => true)).toBeNull();
+  });
+});
+
+describe("ways to villages", () => {
+  test("are minor unless they lead on to somewhere larger", () => {
+    const land = [polygonFromRing([[0, 0], [600, 0], [600, 200], [0, 200]])];
+    const at = (id, rank, x) => ({ id, rank, at: [x, 100] });
+    const { ways } = linkSettlements({
+      ways: [], cities: [at("city", "capital", 300)],
+      settlements: [at("v1", "village", 350), at("town", "town", 400),
+        at("v2", "village", 450), at("v3", "village", 250)],
+      travelGrid: buildTravelGrid(land, [], [], 600, 200),
+      landGeometries: land, lakeGeometries: [],
+    });
+    expect(Object.fromEntries(ways.map((w) => [`${w.a}-${w.b}`, !!w.minor])))
+      .toEqual({ "city-v1": false, "v1-town": false, "town-v2": true,
+        "city-v3": true });
+  });
+});
+
+describe("seeding with settlements", () => {
+  let dir, db, graph, bare;
+  const extra = [
+    // Beside the road, in open country, on an island, and out at sea.
+    { id: "t-road", at: null }, { id: "t-inland", at: [1750, 1480] },
+    { id: "t-island", at: [2130, 2790] }, { id: "t-sea", at: [100, 1500] },
+  ].map((s) => ({ ...s, name: s.id, rank: "village", link: LINK }));
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "navitron-settlements-"));
+    await seed(join(dir, "bare.sqlite"), null);
+    bare = openDatabase(join(dir, "bare.sqlite"));
+    const road = bare.edges().find((e) => e.kind === "road" && e.miles > 100);
+    extra[0].at = road.geometry[road.geometry.length >> 1];
+    extra[0].road = [road.a, road.b];
+    const file = join(dir, "settlements.json");
+    await Bun.write(file, JSON.stringify({ settlements: extra }));
+    await seed(join(dir, "full.sqlite"), file);
+    db = openDatabase(join(dir, "full.sqlite"));
+    graph = buildGraph(db.nodes(), db.edges());
+  }, 30_000); // builds two databases
+  afterAll(() => {
+    bare?.close();
+    db?.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("every place can be reached", () => {
+    for (const s of extra) {
+      expect(findRoute(graph, "absalom", s.id, "walk").miles)
+        .toBeGreaterThan(0);
+    }
+  });
+
+  test("a road is led through, islands get a ship", () => {
+    const kinds = (id) => graph.adjacency.get(id).map((x) => x.edge.kind);
+    expect(kinds("t-road").slice(0, 2)).toEqual(["road", "road"]);
+    const [a, b] = extra[0].road;
+    expect(graph.adjacency.get(a).some((x) => x.to === b
+      && x.edge.kind === "road")).toBe(false);
+    expect(kinds("t-inland")).not.toContain("ferry");
+    expect(kinds("t-sea")).toContain("ferry");
+  });
+
+  test("borders do not move", () => {
+    expect(db.layer("nations")).toEqual(bare.layer("nations"));
+  });
+
+  test("the database knows whether it holds them", () => {
+    expect(hasSettlements(join(dir, "full.sqlite"))).toBe(true);
+    expect(hasSettlements(join(dir, "bare.sqlite"))).toBe(false);
+  });
+});

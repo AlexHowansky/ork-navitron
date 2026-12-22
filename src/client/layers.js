@@ -20,7 +20,7 @@ const TERRAIN_NOTES = {
     + "off-road.",
 };
 const RANK_LABEL = { capital: "Capital city", major: "Major city",
-  town: "Town" };
+  town: "Town", village: "Village" };
 const WAY_LABEL = { road: "Road", trail: "Trail", ferry: "Sea crossing",
   rail: "Railway" };
 
@@ -107,7 +107,7 @@ export async function loadLayers(map, { onCityAction }) {
       coordsToLatLng,
       pointToLayer: (f, latlng) => L.circleMarker(latlng, {
         pane: "cities",
-        radius: f.properties.kind === "capital" ? 5 : 4,
+        radius: { capital: 5, village: 3 }[f.properties.kind] ?? 4,
         className: `map-city map-city-${f.properties.kind}`,
       }),
       onEachFeature: (feature, layer) => {
@@ -122,7 +122,13 @@ export async function loadLayers(map, { onCityAction }) {
             h("button", {
               class: "btn btn-xs",
               onclick: () => { map.closePopup(); onCityAction(p.city, "to"); },
-            }, icon("flag-checkered"), "Directions to here"))));
+            }, icon("flag-checkered"), "Directions to here")),
+          // Imported places credit the wiki they came from.
+          p.link ? h("p", { class: "pt-1" },
+            h("a", { class: "link", href: p.link, target: "_blank",
+              rel: "noopener noreferrer" }, "Read more on PathfinderWiki",
+            h("span", { class: "sr-only" }, " (opens in a new tab)")))
+            : null));
         index.set(p.id, { feature, layer });
       },
     }),
@@ -157,8 +163,10 @@ export async function loadLayers(map, { onCityAction }) {
         "Railways are an invention of this map.")
       : null);
   const roads = L.layerGroup([
-    geo(data.roads, "roads", (f) => ({ className: `map-${f.properties.kind}` }),
-      wayPopup),
+    geo(data.roads, "roads", (f) => ({
+      className: `map-${f.properties.kind}${
+        f.properties.minor ? " map-way-minor" : ""}`,
+    }), wayPopup),
   ]);
   const rail = L.layerGroup([
     geo(data.rail, "rail", () => ({ className: "map-rail" }), wayPopup),

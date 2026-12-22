@@ -3,20 +3,22 @@
 // moved into place, so a running server never sees a half-built file.
 
 import { Database } from "bun:sqlite";
-import { renameSync, rmSync } from "node:fs";
+import { existsSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
   distance, geometryBounds, pointInGeometry, ringCentroid, smooth,
 } from "../shared/geo.js";
 import {
-  buildNations, buildTravelGrid, clipToLand, landShare, polygonFromRing, polylineLength,
-  routeWay, terrainMix, wayPoints,
+  buildNations, buildTravelGrid, clipToLand, landShare, linkSettlements,
+  polygonFromRing, polylineLength, routeWay, terrainMix, wayPoints,
 } from "./geobuild.js";
 import { log } from "./log.js";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const GEO = join(ROOT, "data", "geo");
 export const DB_PATH = join(ROOT, "data", "golarion.sqlite");
+// Written by `bun run import-cities`; the map is complete without it.
+export const SETTLEMENTS_PATH = join(GEO, "settlements.json");
 
 async function readJson(name) {
   return Bun.file(join(GEO, name)).json();
@@ -87,7 +89,18 @@ export function nameShapes(shapes, names) {
   return leftovers;
 }
 
-export async function seed(target = DB_PATH) {
+// Whether a database was built with the imported settlements.
+export function hasSettlements(path = DB_PATH) {
+  const db = new Database(path, { readonly: true });
+  try {
+    return !!db.query("SELECT 1 FROM meta WHERE key = 'settlements'").get();
+  } finally {
+    db.close();
+  }
+}
+
+export async function seed(target = DB_PATH,
+  settlementsPath = SETTLEMENTS_PATH) {
   const started = performance.now();
   const land = await readJson("land.geojson");
   const { nations } = await readJson("nations.json");
@@ -95,6 +108,10 @@ export async function seed(target = DB_PATH) {
   const geo = await readJson("geography.json");
   const routes = await readJson("routes.json");
   const traced = await readJson("traced.json");
+  // They are not anchors for the nations, so the borders stay as they are.
+  const imported = settlementsPath && existsSync(settlementsPath);
+  const settlements = imported
+    ? (await Bun.file(settlementsPath).json()).settlements : [];
 
   // Traced outlines are pixel-stepped: round them a little. Hand-drawn
   // shapes get a stronger rounding.
@@ -166,7 +183,8 @@ export async function seed(target = DB_PATH) {
   }
 
   const nationNames = new Map(nations.map((n) => [n.id, n.name]));
-  const cityMap = new Map(cities.map((c) => [c.id, c]));
+  const places = [...cities, ...settlements];
+  const cityMap = new Map(places.map((c) => [c.id, c]));
   const lakeGeometries = lakes.map((l) => l.geometry);
   const landGeometries = land.features.map((f) => f.geometry);
 
@@ -195,15 +213,21 @@ export async function seed(target = DB_PATH) {
       });
     }
 
-    const rankSort = { capital: 2, major: 1, town: 0 };
-    for (const c of cities) {
-      if (!landGeometries.some((g) => pointInGeometry(c.at, g))) {
+    for (const s of settlements) {
+      s.nation ??= [...shapes].find(([, g]) => pointInGeometry(s.at, g))?.[0];
+    }
+
+    const rankSort = { capital: 2, major: 1, town: 0, village: -1 };
+    for (const c of places) {
+      // Imported places may stand on islets that the map does not draw.
+      if (!c.link && !landGeometries.some((g) => pointInGeometry(c.at, g))) {
         log.warn("City is not on land", { city: c.id });
       }
       addFeature({
         id: `city:${c.id}`, layer: "cities", kind: c.rank, name: c.name,
         geometry: { type: "Point", coordinates: c.at }, label: c.at,
-        props: { city: c.id, nation: nationNames.get(c.nation) ?? null },
+        props: { city: c.id, nation: nationNames.get(c.nation) ?? null,
+          link: c.link },
         sort: rankSort[c.rank] ?? 0,
       });
     }
@@ -249,7 +273,7 @@ export async function seed(target = DB_PATH) {
       (id, name, nation, rank, x, y, station)
       VALUES ($id, $name, $nation, $rank, $x, $y, $station)`);
     const stations = new Set(routes.rail.flatMap(([a, b]) => [a, b]));
-    for (const c of cities) {
+    for (const c of places) {
       insertNode.run({
         id: c.id, name: c.name, nation: nationNames.get(c.nation) ?? null,
         rank: c.rank, x: c.at[0], y: c.at[1],
@@ -277,6 +301,21 @@ export async function seed(target = DB_PATH) {
         });
         points = wayPoints(cityMap, w.a, w.b, w.via);
       }
+      w.points = points;
+    }
+    let network = ways;
+    if (settlements.length) {
+      const linked = linkSettlements({ ways, cities, settlements, travelGrid,
+        landGeometries, lakeGeometries });
+      network = linked.ways;
+      if (linked.straight.length) {
+        log.warn("No path to these places; crossing drawn straight", {
+          places: linked.straight,
+        });
+      }
+    }
+    for (const w of network) {
+      const { points } = w;
       const miles = Math.round(polylineLength(points) * 10) / 10;
       const terrain = w.kind === "ferry"
         ? { sea: miles }
@@ -299,13 +338,17 @@ export async function seed(target = DB_PATH) {
         id: `${layer}:${w.a}-${w.b}`, layer, kind: w.kind,
         geometry: { type: "LineString", coordinates: points },
         props: { from: cityMap.get(w.a).name, to: cityMap.get(w.b).name,
-          miles },
+          miles, minor: w.minor },
       });
     }
 
-    log.info("Ways routed", { ways: ways.length, unrouted });
+    log.info("Ways routed", { ways: network.length, unrouted });
     db.prepare("INSERT INTO meta (key, value) VALUES ($k, $v)")
       .run({ k: "seeded_at", v: new Date().toISOString() });
+    if (imported) {
+      db.prepare("INSERT INTO meta (key, value) VALUES ($k, $v)")
+        .run({ k: "settlements", v: String(settlements.length) });
+    }
   });
   run();
   db.exec("VACUUM");

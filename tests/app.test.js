@@ -21,7 +21,7 @@ const get = (path, init) =>
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navitron-test-"));
   const dbPath = join(dir, "test.sqlite");
-  await seed(dbPath);
+  await seed(dbPath, null);
   writeFileSync(join(dir, "index.html"), "<!DOCTYPE html><title>t</title>");
   db = openDatabase(dbPath);
   app = createApp({

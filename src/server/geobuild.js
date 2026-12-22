@@ -4,8 +4,8 @@
 import { Delaunay } from "d3-delaunay";
 import polygonClipping from "polygon-clipping";
 import {
-  MAP_HEIGHT, MAP_WIDTH, pointInGeometry, polylineLength, samplePolyline,
-  smooth,
+  MAP_HEIGHT, MAP_WIDTH, distance, pointInGeometry, polylineLength,
+  samplePolyline, smooth,
 } from "../shared/geo.js";
 import { TERRAIN_KINDS } from "./travel.js";
 
@@ -417,4 +417,171 @@ export function clipToLand(geometry, landGeometries) {
   return parts.length === 1
     ? { type: "Polygon", coordinates: parts[0] }
     : { type: "MultiPolygon", coordinates: parts };
+}
+
+// ---- Linking imported settlements to the network --------------------------
+
+const JOIN_MILES = 10; // a road this near is led through the settlement
+const BEND_MILES = 15; // how far either side of it the road is bent
+const MAX_DETOUR_MILES = 8;
+const LAND_TRIES = 3;
+const SEA_TRIES = 12;
+const PORT_CELLS = 3;
+
+// The nearest point of a polyline, and how many miles along it that is.
+function nearestOnLine(points, at) {
+  let best = { d: Infinity, along: 0 };
+  let along = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1], [bx, by] = points[i];
+    const len = Math.hypot(bx - ax, by - ay);
+    const t = len ? Math.min(1, Math.max(0,
+      ((at[0] - ax) * (bx - ax) + (at[1] - ay) * (by - ay)) / len ** 2)) : 0;
+    const d = Math.hypot(ax + (bx - ax) * t - at[0], ay + (by - ay) * t - at[1]);
+    if (d < best.d) best = { d, along: along + len * t };
+    along += len;
+  }
+  return best;
+}
+
+// Leads a way through a point beside it. Returns the two halves, or null if
+// that would take it over water or too far round.
+export function splitWay(points, at, isLand) {
+  const total = polylineLength(points);
+  const { along } = nearestOnLine(points, at);
+  // Past the end of the way: going there and back would be a dead end.
+  if (along < 2 || along > total - 2) return null;
+  const before = [points[0]], after = [];
+  let m = 0;
+  for (let i = 1; i < points.length; i++) {
+    m += distance(points[i - 1], points[i]);
+    if (i === points.length - 1 || m > along + BEND_MILES) {
+      after.push(points[i]);
+    } else if (m < along - BEND_MILES) before.push(points[i]);
+  }
+  const first = [...before, at], second = [at, ...after];
+  if (polylineLength(first) + polylineLength(second)
+    > total + MAX_DETOUR_MILES) return null;
+  const bends = [[before.at(-1), at], [at, after[0]]];
+  const dry = bends.every((b) => samplePolyline(b, 2)
+    .every((s) => isLand(s.at)));
+  return dry ? [first, second] : null;
+}
+
+// Joins settlements to the network of ways, so that every one of them can be
+// reached: a road close by is led through it, or else a trail runs to the
+// nearest place on the same land, or else a ship. `ways` are { a, b, kind,
+// points }; the result is the whole network, with the ways that were split
+// replaced by their halves, and the places that needed a straight crossing
+// because the grid is too coarse to show a way. New ways that lead to nothing
+// but villages are marked `minor`: the map hides them along with the villages.
+export function linkSettlements({ ways, cities, settlements, travelGrid,
+  landGeometries, lakeGeometries }) {
+  const network = [...ways];
+  const isLand = (p) => landGeometries.some((g) => pointInGeometry(p, g))
+    && !lakeGeometries.some((g) => pointInGeometry(p, g));
+  const place = (c) => ({ id: c.id, at: c.at, rank: c.rank,
+    land: landGeometries.findIndex((g) => pointInGeometry(c.at, g)) });
+  const joined = cities.map(place);
+  const straight = [];
+  const links = []; // the new ways, each one leading on from earlier ones
+
+  const nearestWay = (at) => {
+    let best = null;
+    network.forEach((w, i) => {
+      if (w.kind !== "road" && w.kind !== "trail") return;
+      const { d } = nearestOnLine(w.points, at);
+      if (d <= JOIN_MILES && (!best || d < best.d)) best = { i, d };
+    });
+    return best;
+  };
+
+  let waiting = [];
+  const byRoad = settlements.map(place)
+    .map((s) => ({ s, d: nearestWay(s.at)?.d ?? Infinity }))
+    .sort((a, b) => a.d - b.d);
+  for (const { s } of byRoad) {
+    const near = s.land >= 0 ? nearestWay(s.at) : null;
+    const way = near && network[near.i];
+    const halves = way && splitWay(way.points, s.at, isLand);
+    if (!halves) {
+      waiting.push(s);
+      continue;
+    }
+    network.splice(near.i, 1,
+      { ...way, b: s.id, points: halves[0] },
+      { ...way, a: s.id, points: halves[1] });
+    joined.push(s);
+  }
+
+  const nearest = (s, among) => among
+    .map((j) => ({ j, d: distance(s.at, j.at) }))
+    .sort((a, b) => a.d - b.d)
+    .map(({ j }) => j);
+  const shortest = (s, candidates, kind, enough) => {
+    let best = null;
+    let found = 0;
+    for (const j of candidates) {
+      const points = routeWay(travelGrid, j.at, s.at, kind);
+      if (!points) continue;
+      const miles = polylineLength(points);
+      if (!best || miles < best.miles) {
+        best = { a: j.id, b: s.id, kind, points, miles };
+      }
+      if (++found === enough) break;
+    }
+    return best;
+  };
+  const join = (s, way) => {
+    const { miles, ...rest } = way;
+    network.push(rest);
+    links.push(rest);
+    joined.push(s);
+    waiting = waiting.filter((x) => x !== s);
+  };
+
+  // Nearest first, so that trails run from place to place. Only when no more
+  // can be reached by land does a ship set out for the next island.
+  const noTrail = new Set();
+  while (waiting.length) {
+    let next = null;
+    for (const s of waiting) {
+      if (s.land < 0 || noTrail.has(s)) continue;
+      for (const j of joined) {
+        if (j.land !== s.land) continue;
+        const d = distance(s.at, j.at);
+        if (!next || d < next.d) next = { s, d };
+      }
+    }
+    if (next) {
+      const { s } = next;
+      const way = shortest(s, nearest(s, joined.filter((j) =>
+        j.land === s.land)).slice(0, LAND_TRIES), "trail", LAND_TRIES);
+      if (way) join(s, way);
+      else noTrail.add(s);
+      continue;
+    }
+    const ports = joined.filter((j) =>
+      snap(travelGrid, j.at, STEP_COST.sea, PORT_CELLS) >= 0);
+    const s = waiting
+      .map((w) => ({ w, d: Math.min(...ports.map((p) =>
+        distance(w.at, p.at))) }))
+      .sort((a, b) => a.d - b.d)[0].w;
+    const way = shortest(s, nearest(s, ports).slice(0, SEA_TRIES), "sea", 2);
+    if (way) join(s, { ...way, kind: "ferry" });
+    else {
+      const from = nearest(s, joined)[0];
+      straight.push(s.id);
+      join(s, { a: from.id, b: s.id, kind: "ferry", points: [from.at, s.at] });
+    }
+  }
+  // Backwards, so that what lies beyond a village is known before the way to
+  // the village itself is looked at.
+  const rank = new Map(joined.map((j) => [j.id, j.rank]));
+  const leadsOn = new Set();
+  for (const way of links.reverse()) {
+    if (rank.get(way.b) === "village" && !leadsOn.has(way.b)) way.minor = true;
+    else leadsOn.add(way.a);
+  }
+  return { ways: network, straight };
 }

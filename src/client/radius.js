@@ -30,7 +30,10 @@ export function initRadius(map, getIndex) {
   // The city whose dot or name was clicked, if cities are shown.
   const cityAt = (e) => {
     const cities = [...getIndex().values()].filter(({ feature, layer }) =>
-      feature.properties.city && map.hasLayer(layer));
+      feature.properties.city && map.hasLayer(layer)
+      // Villages are hidden until the map is zoomed in.
+      && (feature.properties.kind !== "village"
+        || map.getContainer().dataset.zoomBand === "close"));
     let best = null;
     let nearest = SNAP;
     for (const { feature, layer } of cities) {

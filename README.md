@@ -2,7 +2,8 @@
 
 A Google Maps style web app for Golarion, the world of the Pathfinder
 roleplaying game. It covers the Inner Sea region: Avistan and northern
-Garund, with 137 cities and 42 nations.
+Garund, with 137 cities and 42 nations. You can add about 600 smaller places
+with one command.
 
 ## Features
 
@@ -52,6 +53,30 @@ Restart the server and the layer appears. The file is ignored by git: please
 don't commit or share it. Anyone who can reach your server can download the
 image, so leave it out if you host the app publicly.
 
+## More places
+
+The map comes with 137 cities. To add about 600 towns and villages, run this
+and restart the server:
+
+```
+bun run import-cities
+```
+
+It downloads the settlement list of the
+[PathfinderWiki mapping project](https://github.com/pf-wikis/mapping) and
+writes `data/geo/settlements.json`. Run it again to update the list, or delete
+the file and restart to go back to 137 cities.
+
+- **License:** the list is by the PathfinderWiki contributors, under
+  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), not
+  this project's MIT license. You may not use it commercially, and must credit
+  them and share under the same terms. That is why it is not included and is
+  ignored by git: please don't commit it.
+- **Positions are approximate.** Their map is drawn differently from this one,
+  so places are shifted to fit, and are typically 20 miles or so off.
+- **The trails and sea crossings to them are invented** by this map, so that
+  directions work everywhere.
+
 ## Configuration
 
 Every setting is optional. To change one, copy `.env.example` to `.env`, edit
@@ -72,6 +97,7 @@ it and restart the server. You can also set it for a single run, for example
 | `bun run test`  | Runs the tests                                        |
 | `bun run seed`  | Rebuilds the database from `data/geo/`                |
 | `bun run trace` | Traces the coast and terrain from the satellite image |
+| `bun run import-cities` | Downloads more places from PathfinderWiki    |
 
 The code is laid out like this:
 
@@ -80,7 +106,7 @@ The code is laid out like this:
 | `src/client/` | The web page: Leaflet map, search, directions          |
 | `src/server/` | HTTP server, database, routing and itineraries         |
 | `src/shared/` | Code used by both                                      |
-| `scripts/`    | The map tracer                                         |
+| `scripts/`    | The map tracer and the importer of places              |
 | `data/geo/`   | Source map data                                        |
 | `tests/`      | Tests                                                  |
 
