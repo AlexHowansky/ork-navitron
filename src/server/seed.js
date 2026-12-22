@@ -1,10 +1,13 @@
 // Builds data/golarion.sqlite from the source files in data/geo.
-// Run with `bun run seed`. The database is written to a temporary file and
+// Run with `bun run seed`, which does nothing when the database is up to date
+// unless it is given --force. The database is written to a temporary file and
 // moved into place, so a running server never sees a half-built file.
 
 import { Database } from "bun:sqlite";
-import { existsSync, renameSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, renameSync, rmSync, statSync }
+  from "node:fs";
 import { join } from "node:path";
+import { parseArgs } from "node:util";
 import {
   distance, geometryBounds, pointInGeometry, ringCentroid, smooth,
 } from "../shared/geo.js";
@@ -97,6 +100,21 @@ export function hasSettlements(path = DB_PATH) {
   } finally {
     db.close();
   }
+}
+
+// Whether to seed: when the database is missing, unreadable or older than any
+// source file, or when the imported settlements have been taken away since it
+// was built.
+export function databaseIsStale(path = DB_PATH,
+  settlementsPath = SETTLEMENTS_PATH) {
+  if (!existsSync(path)) return true;
+  try {
+    if (hasSettlements(path) !== existsSync(settlementsPath)) return true;
+  } catch {
+    return true;
+  }
+  const built = statSync(path).mtimeMs;
+  return readdirSync(GEO).some((f) => statSync(join(GEO, f)).mtimeMs > built);
 }
 
 export async function seed(target = DB_PATH,
@@ -363,6 +381,19 @@ export async function seed(target = DB_PATH,
 }
 
 if (import.meta.main) {
+  let force;
+  try {
+    ({ force } = parseArgs({ options: { force: { type: "boolean" } } })
+      .values);
+  } catch {
+    log.error("The only option is --force, which builds the database again.");
+    process.exit(1);
+  }
+  if (!force && !databaseIsStale()) {
+    log.info("The database is already up to date: nothing to do. To build it "
+      + "again, use --force", { path: "data/golarion.sqlite" });
+    process.exit(0);
+  }
   try {
     await seed();
   } catch (err) {

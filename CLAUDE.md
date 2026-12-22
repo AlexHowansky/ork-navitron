@@ -224,8 +224,11 @@ These were agreed while building the first version; see PLAN.md for detail.
   Roads, rail and sea lanes are laid out by A* over a 5-mile terrain grid,
   so they follow the land or the water. Outlines are smoothed when seeding.
   `bun run seed` builds `data/golarion.sqlite`, and the server reseeds by
-  itself when a source file is newer than the database. The database is
-  opened read-only at run time.
+  itself when a source file is newer than the database. By the same check
+  (`databaseIsStale` in `src/server/seed.js`), `bun run seed` does nothing
+  when the database is up to date, unless it is given `--force`, which a
+  change to the seeding code needs. The database is opened read-only at run
+  time.
 
 * Travel times follow the PF2e travel speed table: a Speed of N feet is
   N / 10 mph. Walkers default to Speed 30 (3 mph) and riders to a riding

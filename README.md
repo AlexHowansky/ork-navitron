@@ -118,7 +118,7 @@ it and restart the server. You can also set it for a single run, for example
 | `bun run dev`   | Runs the server, rebuilding the client on change      |
 | `bun run start` | Runs the server with a minified client                |
 | `bun run test`  | Runs the tests                                        |
-| `bun run seed`  | Rebuilds the database from `data/geo/`                |
+| `bun run seed`  | Rebuilds the database if `data/geo/` has changed; `--force` rebuilds it anyway |
 | `bun run trace` | Traces the coast and terrain from the satellite image |
 | `bun run upscale` | Sharpens the satellite layer for closer zoom        |
 | `bun run import-cities` | Downloads more places from PathfinderWiki    |

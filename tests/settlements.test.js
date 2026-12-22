@@ -2,7 +2,7 @@
 // ours to distribute.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDatabase } from "../src/server/db.js";
@@ -10,7 +10,8 @@ import {
   buildTravelGrid, linkSettlements, polygonFromRing, splitWay,
 } from "../src/server/geobuild.js";
 import { buildGraph, findRoute } from "../src/server/routing.js";
-import { hasSettlements, seed } from "../src/server/seed.js";
+import { databaseIsStale, hasSettlements, seed }
+  from "../src/server/seed.js";
 import {
   convertSettlements, nudgeToLand, readRecords,
 } from "../src/server/settlements.js";
@@ -193,6 +194,19 @@ describe("seeding with settlements", () => {
       && x.edge.kind === "road")).toBe(false);
     expect(kinds("t-inland")).not.toContain("ferry");
     expect(kinds("t-sea")).toContain("ferry");
+  });
+
+  test("a database is stale once its sources have changed", async () => {
+    const path = join(dir, "stale.sqlite");
+    const file = join(dir, "settlements.json");
+    expect(databaseIsStale(path, null)).toBe(true); // missing
+    await Bun.write(path, Bun.file(join(dir, "bare.sqlite")));
+    expect(databaseIsStale(path, null)).toBe(false);
+    expect(databaseIsStale(path, file)).toBe(true); // places since imported
+    utimesSync(path, 1, 1);
+    expect(databaseIsStale(path, null)).toBe(true); // older than its sources
+    writeFileSync(path, "not a database");
+    expect(databaseIsStale(path, null)).toBe(true);
   });
 
   test("borders do not move", () => {
