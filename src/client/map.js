@@ -24,7 +24,9 @@ export const boundsOf = ([x0, y0, x1, y1]) =>
 const PANES = {
   // Lakes sit under the satellite image, which paints its own.
   land: 300, lakes: 310, underlay: 320, terrain: 340, nations: 360,
-  water: 380, roads: 400, route: 440, cities: 460, labels: 480,
+  water: 380, roads: 400, route: 440,
+  // City names can be clicked, so they lie under the dots, which come first.
+  cityLabels: 450, cities: 460, labels: 480,
 };
 
 function zoomBand(zoom) {

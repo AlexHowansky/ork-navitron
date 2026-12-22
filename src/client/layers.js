@@ -31,7 +31,7 @@ const layerToggle = new WeakMap();
 const named = (collection) => collection.features
   .filter((f) => f.properties.name && f.properties.label);
 
-function label(text, at, kind) {
+function label(text, at, kind, options = {}) {
   return L.marker(toLatLng(at), {
     pane: "labels",
     interactive: false,
@@ -41,6 +41,7 @@ function label(text, at, kind) {
       html: h("span", {}, text),
       iconSize: [0, 0],
     }),
+    ...options,
   });
 }
 
@@ -125,9 +126,12 @@ export async function loadLayers(map, { onCityAction }) {
         index.set(p.id, { feature, layer });
       },
     }),
+    // Clicking a city's name is the same as clicking its dot.
     ...data.cities.features.map((f) =>
       label(f.properties.name, f.properties.label,
-        `label-city label-${f.properties.kind}`)),
+        `label-city label-${f.properties.kind}`,
+        { pane: "cityLabels", interactive: true })
+        .on("click", () => index.get(f.properties.id).layer.fire("click"))),
   ]);
 
   const geographic = L.layerGroup([

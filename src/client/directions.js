@@ -382,7 +382,11 @@ export function initDirections(map, { selectTab }) {
   // Called from city popups.
   return (cityId, end) => {
     selectTab("directions");
-    (end === "from" ? from : to).value = cityId;
+    const [target, other] = end === "from" ? [from, to] : [to, from];
+    // A city already at the other end: the two ends trade places, so they
+    // are never the same.
+    if (other.value === cityId) other.value = target.value;
+    target.value = cityId;
     recalculate();
   };
 }

@@ -16,8 +16,7 @@ It comes from the supplement `PZO9301 001 Inner Sea Poster Map`, bundled with
 `PZO9301 Lost Omens: World Guide`. Use `qpdf` to extract the Rob McCaleb map
 from page 2:
 
-    qpdf --show-object=2209 --raw-stream-data path/to/file.pdf \
-      > data/satellite.jpg
+    qpdf --show-object=2209 --raw-stream-data path/to/file.pdf > data/satellite.jpg
 
 Restart the server and the layer appears. To trace the map again, with
 ImageMagick installed:

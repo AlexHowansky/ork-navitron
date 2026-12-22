@@ -73,6 +73,10 @@ order:
   Start and destination are chosen in city pickers that list cities
   alphabetically and filter as you type; rail stations show a train icon
   (with "rail station" for screen readers) rather than the words.
+  Clicking a city (its dot or its name) on the map opens its popup. The
+  popup's "Directions from here" and "Directions to here" set that end and
+  show the directions tab; if the city is already at the other end, the two
+  ends trade places.
   An "Avoid water travel" checkbox, unchecked by default, keeps the route
   off ships; when no route stays on land, say so plainly.
   The route's description names its stops along the way: the capitals and
