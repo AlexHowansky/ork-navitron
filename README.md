@@ -49,8 +49,21 @@ bundled with `PZO9301 Lost Omens: World Guide`. Use
 qpdf --show-object=2209 --raw-stream-data path/to/file.pdf > data/satellite.jpg
 ```
 
-Restart the server and the layer appears. The file is ignored by git: please
-don't commit or share it. Anyone who can reach your server can download the
+Restart the server and the layer appears. To make it sharper when zoomed in,
+enlarge it with an AI upscaler, then restart the server again:
+
+```
+bun run upscale
+```
+
+This needs [ImageMagick](https://imagemagick.org) 7, takes a few minutes and
+runs on your own computer: apart from downloading
+a 5 MB model the first time, it uses no network. The result goes into
+`data/tiles/`, and the original is not changed. Run it again if you replace
+the image. The finest texture is the model's guess, not real detail.
+
+The image and its tiles are ignored by git: please don't commit or share them.
+Anyone who can reach your server can download the
 image, so leave it out if you host the app publicly.
 
 ## More places
@@ -100,6 +113,7 @@ it and restart the server. You can also set it for a single run, for example
 | `bun run test`  | Runs the tests                                        |
 | `bun run seed`  | Rebuilds the database from `data/geo/`                |
 | `bun run trace` | Traces the coast and terrain from the satellite image |
+| `bun run upscale` | Sharpens the satellite layer for closer zoom        |
 | `bun run import-cities` | Downloads more places from PathfinderWiki    |
 
 The code is laid out like this:

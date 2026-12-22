@@ -7,6 +7,11 @@ node_modules/
 # Copyrighted: each user supplies their own copy (see README.md).
 data/satellite.jpg
 
+# Made from it by `bun run upscale`, with the model that does it.
+data/tiles/
+data/tiles.tmp/
+data/models/
+
 # CC BY-NC-SA: each user fetches it with `bun run import-cities`.
 data/geo/settlements.json
 data/settlements.json.tmp

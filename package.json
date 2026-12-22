@@ -8,6 +8,7 @@
     "start": "NODE_ENV=production bun src/server/index.js",
     "seed": "bun src/server/seed.js",
     "import-cities": "bun scripts/import-cities.js",
+    "upscale": "bun scripts/upscale-map.js",
     "trace": "bun scripts/trace-map.js",
     "test": "LOG_LEVEL=error bun test"
   },
@@ -20,6 +21,7 @@
   },
   "devDependencies": {
     "d3-delaunay": "^6.0.6",
+    "onnxruntime-node": "^1.31.1",
     "polygon-clipping": "^0.15.7"
   }
 }

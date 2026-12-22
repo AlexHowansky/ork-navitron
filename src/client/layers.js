@@ -7,7 +7,7 @@ import { getJson } from "./api.js";
 import { $, h, icon } from "./dom.js";
 import { log } from "./log.js";
 import {
-  MAP_HEIGHT, MAP_WIDTH, boundsOf, coordsToLatLng, toLatLng,
+  MAP_HEIGHT, MAP_WIDTH, REGION, boundsOf, coordsToLatLng, toLatLng,
 } from "./map.js";
 
 const TERRAIN_NOTES = {
@@ -204,6 +204,31 @@ async function initUnderlay(map) {
   } catch {
     return;
   }
+  const overlay = cfg.tiles ? tiledUnderlay(map, cfg) : imageUnderlay(cfg);
+  row.classList.remove("hidden");
+  const box = $("#layer-underlay");
+  const sync = () => {
+    if (box.checked) overlay.addTo(map);
+    else overlay.remove();
+  };
+  box.addEventListener("change", sync);
+  sync();
+}
+
+// The upscaled image, in tiles that are already cut to the map. Its levels
+// count up from 0; past the closest, the tiles are stretched.
+function tiledUnderlay(map, { tiles, opacity }) {
+  return L.tileLayer(tiles.url, {
+    pane: "underlay", opacity, tileSize: tiles.size, bounds: REGION,
+    minZoom: map.getMinZoom(), maxZoom: map.getMaxZoom(),
+    minNativeZoom: tiles.nativeZoom - tiles.levels + 1,
+    maxNativeZoom: tiles.nativeZoom,
+    zoomOffset: tiles.levels - 1 - tiles.nativeZoom,
+  });
+}
+
+// The image as the user supplied it, in one piece.
+function imageUnderlay(cfg) {
   const [[x0, y0], [x1, y1]] = cfg.bounds;
   const overlay = L.imageOverlay(cfg.url, boundsOf([x0, y0, x1, y1]), {
     pane: "underlay", opacity: cfg.opacity, alt: "Satellite map",
@@ -215,14 +240,7 @@ async function initUnderlay(map) {
       + `${cut(x1 - MAP_WIDTH, x1 - x0)} ${cut(y1 - MAP_HEIGHT, y1 - y0)} `
       + `${cut(-x0, x1 - x0)})`;
   });
-  row.classList.remove("hidden");
-  const box = $("#layer-underlay");
-  const sync = () => {
-    if (box.checked) overlay.addTo(map);
-    else overlay.remove();
-  };
-  box.addEventListener("change", sync);
-  sync();
+  return overlay;
 }
 
 // Flies to a feature (by id or search result) and opens its popup.

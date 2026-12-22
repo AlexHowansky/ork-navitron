@@ -55,7 +55,7 @@ order:
 * Implement the basic functionality of Google Maps, but instead of Earth, we're
   mapping the fictional planet Golarion.
 
-* Implement pan/zoom controls.
+* Implement pan/zoom controls. The closest zoom is 16 pixels to a mile.
 
 * The map opens with the satellite image, cities and roads on, and the
   borders, geographic and rail layers off. A search result on a layer that is
@@ -152,7 +152,16 @@ These were agreed while building the first version; see PLAN.md for detail.
 * The "Satellite" layer shows `data/satellite.jpg` when it is there at
   start-up, placed by the bounds in `src/shared/satellite.js` and clipped to
   the map. Without it the layer is not offered. No other file in `data/` is
-  ever served.
+  ever served, except the tiles made from it.
+
+* `bun run upscale` (needs ImageMagick) enlarges `data/satellite.jpg` four
+  times with the Real-ESRGAN model `realesr-general-x4v3`, on this computer,
+  and cuts it into `data/tiles/`; the image itself is never changed, as
+  `bun run trace` is tuned to it. The model is downloaded into
+  `data/models/` and checked against its SHA-256. The tiles derive from a
+  copyrighted image, so they are kept out of git and never distributed.
+  Their layout is in `src/shared/satellite.js`. The layer uses them when
+  `data/tiles/meta.json` matches the image, or else the image in one piece.
 
 * `bun run trace` (needs ImageMagick) traces coastlines, lakes, forests and
   mountains from `data/satellite.jpg` into `data/geo/land.geojson` and

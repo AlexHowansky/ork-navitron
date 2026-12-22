@@ -14,6 +14,8 @@ export const coordsToLatLng = (c) => L.latLng(-c[1], c[0]);
 
 export const REGION = L.latLngBounds(toLatLng([0, MAP_HEIGHT]),
   toLatLng([MAP_WIDTH, 0]));
+const MIN_ZOOM = -3;
+const MAX_ZOOM = 4;
 // The Inner Sea itself, framed when the map opens.
 const HOME = L.latLngBounds(toLatLng([350, 3100]), toLatLng([2400, 150]));
 
@@ -40,8 +42,8 @@ export function createMap() {
   const el = $("#map");
   const map = L.map(el, {
     crs: L.CRS.Simple,
-    minZoom: -3,
-    maxZoom: 2,
+    minZoom: MIN_ZOOM,
+    maxZoom: MAX_ZOOM,
     zoomSnap: 0.25,
     zoomDelta: 0.5,
     wheelPxPerZoomLevel: 120,

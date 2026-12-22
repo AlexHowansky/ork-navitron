@@ -237,3 +237,17 @@ reference for `bun run trace`. It is copyrighted and not distributed; see
   forest names moved into the woods they name.
 - The same image is the "Satellite" layer when it is there at start-up
   (`src/server/underlay.js`); without it there is no layer.
+
+## Upscaling the satellite map (2026-12-22)
+
+The closest zoom went from 4 pixels a mile to 16. The image has only about
+1.3, so `bun run upscale` enlarges it four times and cuts it into tiles.
+
+- `realesr-general-x4v3` was chosen over `RealESRGAN_x4plus`: on sample crops
+  it kept the colours closer and was about 18 times faster, for nearly the
+  same sharpness.
+- A closest-level tile is 512 pixels for 100 miles, drawn at 400 pixels at
+  zoom 2. That is close to the enlarged image's own detail, and the map is
+  exactly 24 by 34 tiles. There are six levels, down to zoom -3.
+- ImageMagick only decodes the image and encodes single tiles. Handling the
+  whole enlarged image (227 megapixels) in it would need too much memory.

@@ -35,6 +35,7 @@ const MAX_QUERY_LENGTH = 80;
 const MAX_LOG_BYTES = 4096;
 const MAX_ID_LENGTH = 40;
 const ID_PATTERN = /^[a-z0-9-]+$/;
+const TILE_PATTERN = /^\/underlay\/tiles\/(\d)\/(\d{1,2})\/(\d{1,2})\.webp$/;
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -222,12 +223,21 @@ export function createApp({ db, graph, distDir, underlay,
     throw new HttpError(404, "Nothing is here.");
   }
 
-  // Only the one image in use is served, never its neighbours on disk.
+  // Only the one image in use and its tiles are served, never their
+  // neighbours on disk: a tile's path is rebuilt from three numbers.
+  function underlayPath(pathname) {
+    if (!underlay) return null;
+    if (pathname === underlay.layer.url) return underlay.file;
+    const tile = underlay.tilesDir && TILE_PATTERN.exec(pathname);
+    if (!tile) return null;
+    const [, z, x, y] = tile;
+    return join(underlay.tilesDir, z, x, `${y}.webp`);
+  }
+
   function underlayFile(pathname) {
-    if (pathname !== underlay?.layer.url || !existsSync(underlay.file)) {
-      return null;
-    }
-    const file = Bun.file(underlay.file);
+    const path = underlayPath(pathname);
+    if (!path || !existsSync(path)) return null;
+    const file = Bun.file(path);
     return new Response(file, {
       headers: { "Content-Type": file.type,
         "Cache-Control": "public, max-age=3600" },

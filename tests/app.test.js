@@ -1,7 +1,8 @@
 // Runs the request handler against a freshly seeded database.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync }
+  from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp, ftsQuery } from "../src/server/app.js";
@@ -10,6 +11,7 @@ import { buildGraph } from "../src/server/routing.js";
 import { seed } from "../src/server/seed.js";
 import { findUnderlay } from "../src/server/underlay.js";
 import { MAP_HEIGHT, MAP_WIDTH } from "../src/shared/geo.js";
+import { SATELLITE_BOUNDS, TILES } from "../src/shared/satellite.js";
 
 let dir;
 let db;
@@ -65,6 +67,43 @@ describe("satellite image", () => {
     expect(url).toBe("/underlay/satellite.jpg");
     expect(await (await ask(a, url)).text()).toBe("sat");
     expect((await ask(a, "/underlay/other.jpg")).status).toBe(404);
+  });
+
+  const withTiles = (change = (meta) => meta) => {
+    const root = mkdtempSync(join(dir, "root-"));
+    mkdirSync(join(root, "data", "tiles", "5", "23"), { recursive: true });
+    const put = (name, text) => writeFileSync(join(root, "data", name), text);
+    put("satellite.jpg", "sat");
+    put("other.webp", "private");
+    put("tiles/5/23/33.webp", "tile");
+    const { size, mtimeMs } = statSync(join(root, "data", "satellite.jpg"));
+    put("tiles/meta.json", JSON.stringify(change({
+      source: { size, mtimeMs }, bounds: SATELLITE_BOUNDS, tiles: TILES })));
+    return createApp({ db, graph: null, distDir: dir,
+      underlay: findUnderlay(root) });
+  };
+
+  test("its tiles are served, and nothing beside them", async () => {
+    const a = withTiles();
+    const { tiles } = await (await ask(a, "/api/underlay")).json();
+    const url = tiles.url.replace("{z}", 5).replace("{x}", 23)
+      .replace("{y}", 33);
+    const res = await ask(a, url);
+    expect(res.headers.get("content-type")).toBe("image/webp");
+    expect(await res.text()).toBe("tile");
+    for (const path of ["meta.json", "5/23/32.webp", "5/23/033.webp",
+      "-1/0/0.webp", "5/23/x.webp", "../other.webp", "..%2Fother.webp",
+      "5/23/..%2F..%2F..%2F..%2Fother.webp"]) {
+      expect((await ask(a, `/underlay/tiles/${path}`)).status).toBe(404);
+    }
+  });
+
+  test("tiles of another image are not used", async () => {
+    const a = withTiles((m) => ({ ...m, source: { size: 1, mtimeMs: 1 } }));
+    const layer = await (await ask(a, "/api/underlay")).json();
+    expect(layer.url).toBe("/underlay/satellite.jpg");
+    expect(layer.tiles).toBeUndefined();
+    expect((await ask(a, "/underlay/tiles/5/23/33.webp")).status).toBe(404);
   });
 
   test("without it there is no layer", async () => {
