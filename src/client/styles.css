@@ -25,7 +25,6 @@
   stroke: color-mix(in oklab, var(--color-base-content) 45%, transparent);
   stroke-width: 1.2;
 }
-.map-sea { fill: transparent; stroke: none; }
 .map-lake {
   fill: color-mix(in oklab, var(--color-info) 30%, var(--color-base-100));
   fill-opacity: 1;

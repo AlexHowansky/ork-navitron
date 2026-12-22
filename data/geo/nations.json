@@ -336,31 +336,6 @@
    ]
   },
   {
-   "id": "iobaria",
-   "name": "Iobaria",
-   "government": "Fractured",
-   "blurb": "Sparsely settled forests and hills east of Brevoy.",
-   "label": [
-    2688,
-    750
-   ],
-   "anchors": [
-    [
-     2688,
-     625
-    ],
-    [
-     2688,
-     1125
-    ],
-    [
-     2875,
-     375
-    ]
-   ],
-   "wild": true
-  },
-  {
    "id": "riverkingdoms",
    "name": "River Kingdoms",
    "government": "Petty kingdoms",
@@ -709,35 +684,6 @@
      2500
     ]
    ]
-  },
-  {
-   "id": "kelesh",
-   "name": "Casmaron (beyond the map)",
-   "government": "Various",
-   "blurb": "The vast continent of Casmaron stretches far to the east.",
-   "label": [
-    2688,
-    1875
-   ],
-   "anchors": [
-    [
-     2688,
-     1500
-    ],
-    [
-     2688,
-     2125
-    ],
-    [
-     2688,
-     2625
-    ],
-    [
-     2875,
-     1875
-    ]
-   ],
-   "wild": true
   },
   {
    "id": "absalom",

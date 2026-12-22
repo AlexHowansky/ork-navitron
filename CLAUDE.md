@@ -125,7 +125,8 @@ These were agreed while building the first version; see PLAN.md for detail.
   security headers.
 
 * Coordinates are `[x, y]` in miles from the map's north-west corner, x east
-  and y south. The map is 2400 by 3400 miles; land runs on past its edges.
+  and y south. The map is 2400 by 3400 miles, and nothing is drawn
+  outside it: land that reaches an edge stops there.
 
 * Source data lives in `data/geo/`. Nations are built from anchor points:
   each is the union of the Voronoi cells of its cities and extra anchors,

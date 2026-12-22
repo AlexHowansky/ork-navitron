@@ -203,9 +203,9 @@ names) were used to check names and borders.
 - `scripts/trace-map.js` (`bun run trace`, needs ImageMagick) classifies
   map2's pixels and traces coastlines (76 landmasses), lakes (16), forests and
   mountain ranges into `data/geo/land.geojson` and `data/geo/traced.json`.
-  Land touching the image edge is pushed 1500 miles past it; narrow water
+  Land touching the image edge stops at the map's edge; narrow water
   channels at the edge are closed first, so a landlocked lake stays a lake.
-- 137 cities, 45 nations with Remaster names, named mountain ranges, forests,
+- 137 cities, 42 nations with Remaster names, named mountain ranges, forests,
   lakes, seas, rivers and hand-drawn deserts, swamps and hills were read off
   the maps by hand. Names attach to the traced shape their label point falls
   in; a name that falls in an already-named shape becomes a label point.

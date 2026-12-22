@@ -7,6 +7,7 @@
 // the reference image becomes (px, py) * MILES_PER_PX miles on the map.
 
 import { join } from "node:path";
+import { MAP_HEIGHT, MAP_WIDTH } from "../src/shared/geo.js";
 
 const ROOT = join(import.meta.dir, "..");
 const SOURCE = process.argv[2] ?? join(ROOT, "assets", "map2.jpg");
@@ -177,16 +178,17 @@ function simplifyRing(ring, tolerance) {
   return [...a, ...b.slice(1, -1)];
 }
 
-// Land that reaches the image edge carries on past the map's edge: points
-// within EDGE_PX of an edge are pushed BEYOND_PX out, before simplifying, so
-// a run along an edge becomes one straight side beyond it.
+// Land that reaches the image edge stops at the map's edge: points within
+// EDGE_PX of an edge are moved onto it, before simplifying, so a run along
+// an edge becomes one straight side and nothing lies outside the map.
 const EDGE_PX = 2;
-const BEYOND_PX = 1200;
+const RIGHT_PX = MAP_WIDTH / MILES_PER_PX;
+const BOTTOM_PX = MAP_HEIGHT / MILES_PER_PX;
 
-function pushPastEdges(ring, w, h) {
+function snapToEdges(ring, w, h) {
   return ring.map(([x, y]) => [
-    x <= EDGE_PX ? -BEYOND_PX : x >= w - 1 - EDGE_PX ? w + BEYOND_PX : x,
-    y <= EDGE_PX ? -BEYOND_PX : y >= h - 1 - EDGE_PX ? h + BEYOND_PX : y,
+    x <= EDGE_PX ? 0 : x >= w - 1 - EDGE_PX ? RIGHT_PX : x,
+    y <= EDGE_PX ? 0 : y >= h - 1 - EDGE_PX ? BOTTOM_PX : y,
   ]);
 }
 
@@ -204,7 +206,7 @@ function ringsOf(mask, w, h, value, { minArea, keep, tolerance, eight }) {
     if (c.cells.length < minArea || (keep && !keep(c))) continue;
     const start = c.cells.reduce((m, v) => (v < m ? v : m), Infinity);
     const traced = traceOuter(label, w, h, c.id, start);
-    const ring = simplifyRing(pushPastEdges(traced, w, h), tolerance);
+    const ring = simplifyRing(snapToEdges(traced, w, h), tolerance);
     if (ring.length >= 3) {
       rings.push({ ring: toMiles(ring), area: c.cells.length,
         border: c.border });
@@ -213,9 +215,9 @@ function ringsOf(mask, w, h, value, { minArea, keep, tolerance, eight }) {
   return rings.sort((a, b) => b.area - a.area);
 }
 
-// Water that meets the image edge only in a narrow channel would be pushed
-// past the map's edge as a long thin strip: close such channels with a
-// band of land along the edge, which turns a landlocked lake into a lake.
+// Water that meets the image edge only in a narrow channel would count as
+// open sea: close such channels with a band of land along the edge, which
+// turns a landlocked lake into a lake.
 const CHANNEL_PX = 80;
 const CHANNEL_DEPTH = 4;
 

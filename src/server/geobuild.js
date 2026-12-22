@@ -44,7 +44,8 @@ export function buildNations(nations, landFeatures, lakeGeometries = []) {
     for (const a of n.anchors) anchors.push({ nation: n.id, at: a });
   }
   const delaunay = Delaunay.from(anchors.map((a) => a.at));
-  // Land runs on past the edge of the map, so the cells do too.
+  // Some anchors sit past the map's edge, so the cells reach out there too;
+  // clipping to the land then keeps every nation on the map.
   const voronoi = delaunay.voronoi([-1700, -1700, MAP_WIDTH + 1700,
     MAP_HEIGHT + 1700]);
 

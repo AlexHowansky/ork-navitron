@@ -6,9 +6,7 @@ import L from "leaflet";
 import { getJson } from "./api.js";
 import { $, h, icon } from "./dom.js";
 import { log } from "./log.js";
-import {
-  MAP_HEIGHT, MAP_WIDTH, boundsOf, coordsToLatLng, toLatLng,
-} from "./map.js";
+import { boundsOf, coordsToLatLng, toLatLng } from "./map.js";
 
 const TERRAIN_NOTES = {
   mountains: "Mountains: greater difficult terrain, a third of normal speed "
@@ -23,8 +21,6 @@ const RANK_LABEL = { capital: "Capital city", major: "Major city",
   town: "Town" };
 const WAY_LABEL = { road: "Road", trail: "Trail", ferry: "Sea crossing",
   rail: "Railway" };
-
-const SEA_MARGIN = 2000;
 
 // The layer toggle (checkbox) each feature's map layer belongs to.
 const layerToggle = new WeakMap();
@@ -75,13 +71,7 @@ export async function loadLayers(map, { onCityAction }) {
       },
     });
 
-  // Open water everywhere, with the land drawn over it. The land runs on
-  // past the map's edges, so the water does too.
-  const sea = L.rectangle(L.latLngBounds(
-    toLatLng([-SEA_MARGIN, MAP_HEIGHT + SEA_MARGIN]),
-    toLatLng([MAP_WIDTH + SEA_MARGIN, -SEA_MARGIN])), {
-    pane: "seas", className: "map-sea", interactive: false,
-  });
+  // Open water is the map's own background; seas are only names on it.
   for (const f of data.seas.features) {
     index.set(f.properties.id, { feature: f, layer: null });
   }
@@ -92,7 +82,6 @@ export async function loadLayers(map, { onCityAction }) {
   }
 
   const base = L.layerGroup([
-    sea,
     geo(data.land, "land", () => ({ className: "map-land" })),
     geo(data.lakes, "lakes", () => ({ className: "map-lake" }),
       (f) => popupBody(f.properties.name, "Lake")),

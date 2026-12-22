@@ -8,6 +8,7 @@ import { createApp, ftsQuery } from "../src/server/app.js";
 import { openDatabase } from "../src/server/db.js";
 import { buildGraph } from "../src/server/routing.js";
 import { seed } from "../src/server/seed.js";
+import { MAP_HEIGHT, MAP_WIDTH } from "../src/shared/geo.js";
 
 let dir;
 let db;
@@ -53,6 +54,26 @@ describe("layers", () => {
     const body = await res.json();
     expect(body.type).toBe("FeatureCollection");
     expect(body.features.length).toBeGreaterThan(30);
+  });
+
+  test("nothing on any layer lies outside the map", async () => {
+    const outside = [];
+    const check = (id, c) => {
+      if (Array.isArray(c[0])) c.forEach((p) => check(id, p));
+      else if (c[0] < 0 || c[1] < 0 || c[0] > MAP_WIDTH || c[1] > MAP_HEIGHT) {
+        outside.push(id);
+      }
+    };
+    for (const layer of ["seas", "land", "lakes", "nations", "cities",
+      "terrain", "rivers", "roads", "rail"]) {
+      const { features } = await (await get(`/api/layers/${layer}`)).json();
+      expect(features.length).toBeGreaterThan(0);
+      for (const f of features) {
+        check(f.properties.id, f.geometry.coordinates);
+        if (f.properties.label) check(f.properties.id, f.properties.label);
+      }
+    }
+    expect([...new Set(outside)]).toEqual([]);
   });
 
   test("unknown layers are refused", async () => {
