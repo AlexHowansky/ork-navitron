@@ -52,6 +52,8 @@ Decisions you confirmed:
   - `routing.js`: A* over `nodes`/`edges` (the heuristic is straight-line
     distance divided by the mode's top speed), followed by travel-time
     estimation.
+  - `ground.js`: what lies at a point, and the stretches of land and water
+    along a straight line, for routes that ignore the roads.
   - `travel.js`: speeds and terrain multipliers, kept in one table.
   - `log.js`: a structured logger (JSON lines with timestamp, level, request
     id, message and context), with the level set by `LOG_LEVEL`.

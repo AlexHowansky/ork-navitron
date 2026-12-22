@@ -34,7 +34,7 @@ export function pointAlong(points, f) {
   return points[0];
 }
 
-function nearestSettlement(nodes, at) {
+export function nearestSettlement(nodes, at) {
   let best = null;
   for (const n of nodes.values()) {
     const d = distance(n.at, at);
@@ -62,14 +62,16 @@ function planOverland(legs, nodes, travelHours, nextMeans) {
     travelHours * TOWN_WINDOW_SHARE);
 
   // Where the traveller is at time `at`: the point, miles so far and the
-  // last town passed.
+  // last town passed. A leg that starts out in the open has no `from`.
   const position = (at) => {
     const mk = marks.find((x) => at <= x.t1 + EPSILON) ?? marks.at(-1);
+    const named = marks.slice(0, marks.indexOf(mk) + 1)
+      .findLast((x) => x.leg.from);
     const f = mk.leg.hours ? (at - mk.t0) / mk.leg.hours : 1;
     return {
       at: pointAlong(mk.leg.geometry, f),
       miles: mk.m0 + mk.leg.miles * Math.min(Math.max(f, 0), 1),
-      lastTown: { name: mk.leg.from, miles: mk.m0 },
+      lastTown: { name: named.leg.from, miles: named.m0 },
     };
   };
 
@@ -86,7 +88,7 @@ function planOverland(legs, nodes, travelHours, nextMeans) {
     } else {
       // The last town on the way reached near the end of the day.
       const town = [...marks].reverse().find((x) =>
-        x.t1 > start + EPSILON && x.t1 <= nominal + EPSILON
+        x.leg.toId && x.t1 > start + EPSILON && x.t1 <= nominal + EPSILON
         && x.t1 >= nominal - window);
       // The day ends in the town at the end of a leg.
       const inTown = (mk) => ({ t: mk.t1, miles: mk.m0 + mk.leg.miles,
@@ -155,7 +157,10 @@ export function planItinerary(legs, nodes, travelHours) {
       meansLabel: MEANS[g.means].label,
       from: g.legs[0].from,
       to: g.legs.at(-1).to,
-      via: g.legs.slice(1).map((l) => l.from),
+      // An airship calls nowhere: only the large cities below are named.
+      via: g.legs.slice(0, -1).filter((l) => l.to && (g.means !== "airship"
+        || l.toRank === "capital" || l.toRank === "major"))
+        .map((l) => l.to),
       miles: round(g.legs.reduce((s, l) => s + l.miles, 0)),
       hours: round(hours),
       days: hours / dailyHours(g.means, travelHours),

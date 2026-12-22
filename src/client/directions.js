@@ -6,7 +6,7 @@ import { getJson } from "./api.js";
 import { confirmDialog } from "./dialog.js";
 import { $, h, icon } from "./dom.js";
 import { log } from "./log.js";
-import { SPEEDS, TRAVEL_HOURS } from "../shared/speeds.js";
+import { SPEEDS, STRAIGHT_LINE, TRAVEL_HOURS } from "../shared/speeds.js";
 import { createCityPicker } from "./citypicker.js";
 import { coordsToLatLng, homePadding, toLatLng } from "./map.js";
 import { showError } from "./toast.js";
@@ -34,7 +34,7 @@ export function describeStop(stop) {
   switch (stop.kind) {
     case "town": return `Stay in ${stop.name}`;
     case "near": return stop.offMiles < 1 ? `Stay at ${stop.name}`
-      : `Stay at ${stop.name}, ${stop.offMiles} mi off the road`;
+      : `Stay at ${stop.name}, ${stop.offMiles} mi off the route`;
     case "camp": return stop.pastMiles < 1 ? `Camp outside ${stop.after}`
       : `Camp ${Math.round(stop.pastMiles)} mi past ${stop.after}`;
     case "board": return `Reach ${stop.name}, ${CHANGE_TEXT[stop.change]
@@ -57,6 +57,8 @@ const dayRange = (e) => (e.firstDay === e.lastDay ? `Day ${e.firstDay}`
 
 const NARROW = "w-[24rem]";
 const WIDE = "w-[42rem]";
+
+const capitalise = (s) => s[0].toUpperCase() + s.slice(1);
 
 const round1 = (n) => Math.round(n * 10) / 10;
 
@@ -104,6 +106,10 @@ export function initDirections(map, { selectTab }) {
     hours.dispatchEvent(new Event("input"));
     // An airship never sails, so there is no water travel to avoid.
     $("#route-avoid-water-row").classList.toggle("hidden", m === "airship");
+    // Trains keep to their rails; the others start out in their usual way.
+    $("#route-straight-row").classList.toggle("hidden",
+      !(m in STRAIGHT_LINE));
+    $("#route-straight").checked = STRAIGHT_LINE[m] ?? false;
     for (const b of modeButtons) {
       const on = b.dataset.mode === m;
       b.classList.toggle("btn-neutral", on);
@@ -241,6 +247,7 @@ export function initDirections(map, { selectTab }) {
         h("div", {},
           h("p", { class: "text-sm text-base-content/70" },
             `${route.modeLabel}: ${route.from.name} to ${route.to.name}`
+            + (route.straight ? ", in a straight line" : "")
             + (route.avoidWater ? ", over land" : "")),
           route.stops?.length
             ? h("p", { class: "text-sm" }, "Via ",
@@ -266,7 +273,8 @@ export function initDirections(map, { selectTab }) {
       pager,
       list,
       h("p", { class: "text-xs text-base-content/60" }, route.mode === "airship"
-        ? `Flying in a straight line at ${route.speed / 10} mph, `
+        ? `Flying ${route.straight ? "in a straight line" : "along roads and sea lanes"} `
+          + `at ${route.speed / 10} mph, `
           + `${countHours(route.travelHours)} a day.`
         : `${{ walk: `Walking at ${route.speed / 10} mph`,
           horse: `Riding at ${route.speed / 10} mph`,
@@ -304,7 +312,7 @@ export function initDirections(map, { selectTab }) {
           ` · ${voyage ? e.meansLabel : MEANS_LABEL[e.means]} `
           + `${Math.round(e.miles)} mi · ${formatHours(e.hours)}`),
         h("p", { class: voyage ? "break-words" : "truncate" }, voyage
-          ? `${e.from} to ${e.to}${e.via.length
+          ? `${capitalise(e.from)} to ${e.to}${e.via.length
             ? ` via ${e.via.join(", ")}` : ""}`
           : describeStop(e.stop))));
   };
@@ -362,6 +370,7 @@ export function initDirections(map, { selectTab }) {
     try {
       const params = new URLSearchParams({ from: from.value, to: to.value,
         mode, avoidWater: $("#route-avoid-water").checked ? "1" : "0",
+        straight: $("#route-straight").checked ? "1" : "0",
         hours: hoursInput.value, speed: speedInput.value });
       const route = await getJson(`/api/route?${params}`);
       if (ticket !== latest) return;
@@ -400,6 +409,7 @@ export function initDirections(map, { selectTab }) {
   from.onChange(recalculate);
   to.onChange(recalculate);
   $("#route-avoid-water").addEventListener("change", recalculate);
+  $("#route-straight").addEventListener("change", recalculate);
 
   // Called from city popups.
   return (cityId, end) => {

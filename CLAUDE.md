@@ -110,13 +110,22 @@ order:
   else at a camp. Every night is marked on the map and in the day list: a
   tent for a camp, `house-chimney` for a town, `hotel` for a capital or
   major city. Ships, trains and airships are single voyages.
-  An airship flies in one straight line from the start to the destination.
-  It uses no roads, rail or sea lanes, no terrain slows it, and "Avoid water
-  travel" is hidden while it is chosen.
+  A "Straight line" checkbox, to the right of "Avoid water travel", heads
+  directly for the destination; unchecked, the route uses the roads.
+  Choosing a mode sets it: off for walking and horseback, on for airship. It
+  is hidden for trains, which keep to their rails. On foot or horseback a
+  straight line goes off-road through whatever terrain is there and takes a
+  ship over water; with "Avoid water travel" on, a line that crosses water
+  is refused with a message saying so.
+  An airship flies in one straight line from the start to the destination,
+  or, with "Straight line" off, above the roads, trails and sea lanes. No
+  terrain slows it either way, it never uses rail, and "Avoid water travel"
+  is hidden while it is chosen.
   The day-by-day list is paged so the panel never scrolls.
   Once a start and a different destination are chosen, any change (mode,
-  cities, swap, avoid water, sliders) works the route out again by itself;
-  only the latest answer is shown, and a change with no route clears it.
+  cities, swap, avoid water, straight line, sliders) works the route out again
+  by itself; only the latest answer is shown, and a change with no route
+  clears it.
 
 * Implement a ruler that measures the straight-line distance in miles between
   two points. Its button sits above the zoom buttons. While it is on, a click
@@ -224,6 +233,12 @@ These were agreed while building the first version; see PLAN.md for detail.
   forest and desert 90%, swamp 70%, mountains 50%). Train journeys reach
   stations on horseback at 4 mph. Routes minimise
   travel days with A*.
+
+* Straight lines over the ground are sampled every mile against the land,
+  lakes and terrain in the database (`src/server/ground.js`). Water or land
+  under 2 miles across is gone around rather than changing the way of
+  travel, and water within 10 miles of either end counts as land, since
+  ports may stand just off the smoothed coast. Rivers are ignored.
 
 * Map colours come from daisyUI theme variables through CSS classes on the
   SVG paths, so the map follows the theme without restyling in script. The

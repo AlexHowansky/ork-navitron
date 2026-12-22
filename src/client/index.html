@@ -108,10 +108,16 @@
             </button>
           </div>
 
-          <label id="route-avoid-water-row" class="label cursor-pointer gap-2 text-base-content">
-            <input id="route-avoid-water" type="checkbox" class="checkbox checkbox-sm" />
-            Avoid water travel
-          </label>
+          <div class="flex flex-wrap gap-x-6 gap-y-2">
+            <label id="route-avoid-water-row" class="label cursor-pointer gap-2 text-base-content">
+              <input id="route-avoid-water" type="checkbox" class="checkbox checkbox-sm" />
+              Avoid water travel
+            </label>
+            <label id="route-straight-row" class="label cursor-pointer gap-2 text-base-content">
+              <input id="route-straight" type="checkbox" class="checkbox checkbox-sm" />
+              Straight line
+            </label>
+          </div>
 
           <div id="route-speed-row" class="flex flex-col gap-1">
             <label for="route-speed" class="flex justify-between text-sm">
@@ -261,7 +267,7 @@
       <h2 id="about-title" class="pr-8 text-xl font-bold">About Navitron</h2>
       <div class="space-y-3 py-3 text-sm">
         <p>Navitron is an unofficial fan map of the Inner Sea region of Golarion. Coastlines, borders and distances are approximations traced from fan-made reference maps, and the railways are an invention of this map.</p>
-        <p>Travel times follow the Pathfinder travel speed table: a Speed of N feet travels N / 10 mph. Walkers start at Speed 30 (3 mph), a riding horse at 40 (4 mph), trains at 350 (35 mph) and airships at 650 (65 mph); the "Travel speed" and "Travelling each day" sliders change these. Difficult terrain halves speed off-road and greater difficult terrain cuts it to a third. Roads take away half of that penalty. Airships fly in a straight line and no terrain slows them.</p>
+        <p>Travel times follow the Pathfinder travel speed table: a Speed of N feet travels N / 10 mph. Walkers start at Speed 30 (3 mph), a riding horse at 40 (4 mph), trains at 350 (35 mph) and airships at 650 (65 mph); the "Travel speed" and "Travelling each day" sliders change these. Difficult terrain halves speed off-road and greater difficult terrain cuts it to a third. Roads take away half of that penalty. With "Straight line" on, travellers leave the roads and head directly for the destination, taking ship over water; airships do so unless told to follow the roads, and no terrain slows them.</p>
         <p class="text-base-content/70">This website uses trademarks and/or copyrights owned by Paizo Inc., used under Paizo's Community Use Policy. We are expressly prohibited from charging you to use or access this content. This website is not published, endorsed, or specifically approved by Paizo.</p>
       </div>
     </div>

@@ -54,11 +54,14 @@ describe("travel model", () => {
     expect(legTime("train", "rail", { plains: 560 }).days).toBeCloseTo(1);
   });
 
-  test("only airships use the air, and nothing else", () => {
-    expect(meansFor("airship", "air")).toBe("airship");
-    for (const way of ["road", "trail", "rail", "ferry"]) {
-      expect(meansFor("airship", way)).toBeNull();
+  test("only airships use the air; they can follow all ways but rail", () => {
+    for (const way of ["air", "road", "trail", "ferry"]) {
+      expect(meansFor("airship", way)).toBe("airship");
     }
+    expect(meansFor("airship", "rail")).toBeNull();
+    // Mountains below do not slow them.
+    expect(legTime("airship", "trail", { mountains: 65 }).hours)
+      .toBeCloseTo(1);
     expect(meansFor("walk", "air")).toBeNull();
   });
 
@@ -112,6 +115,37 @@ describe("route search", () => {
   test("routes run in reverse along the same ways", () => {
     const r = findRoute(graph, "c", "a", "horse");
     expect(r.legs[0].geometry[0]).toEqual([200, 0]);
+  });
+
+  test("an airship off the straight line flies above the roads", () => {
+    const r = findRoute(graph, "a", "c", "airship", { straight: false });
+    // The mountain trail is shorter, and mountains do not matter up there.
+    expect(r.miles).toBe(180);
+    expect(r.steps.map((s) => s.means)).toEqual(["airship"]);
+    expect(r.terrain).toEqual({});
+  });
+
+  test("a straight line sails over water and slows on hard ground", () => {
+    // Water from 50 to 98 miles, a mile-wide pond at 20, then forest.
+    const groundAt = ([x]) => ((x > 50 && x < 98) || (x > 20 && x < 21)
+      ? "sea" : x > 150 ? "forest" : "plains");
+    const go = (options) => findRoute(graph, "a", "c", "walk",
+      { straight: true, groundAt, ...options });
+    const r = go();
+    expect(r.straight).toBe(true);
+    expect(r.miles).toBeCloseTo(200);
+    expect(r.steps.map((s) => s.means)).toEqual(["walk", "ship", "walk"]);
+    expect(r.terrain).toEqual({ plains: 102, sea: 48, forest: 50 });
+    expect(r.hours).toBeCloseTo(102 / 3 + 48 / 4 + 50 / 1.5, 1);
+    expect(r.legs[0].geometry[0]).toEqual([0, 0]);
+    expect(r.legs.at(-1).geometry[1]).toEqual([200, 0]);
+    expect(() => go({ avoidWater: true })).toThrow(/crosses water/);
+  });
+
+  test("water at the very ends of a straight line is taken for land", () => {
+    const r = findRoute(graph, "a", "c", "walk", { straight: true,
+      avoidWater: true, groundAt: ([x]) => (x < 5 ? "sea" : "plains") });
+    expect(r.steps.map((s) => s.means)).toEqual(["walk"]);
   });
 
   test("unreachable, unknown and identical places give friendly errors", () => {

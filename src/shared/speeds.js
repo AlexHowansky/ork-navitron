@@ -22,6 +22,11 @@ export const TRAVEL_HOURS = {
   airship: { min: 1, max: 24, default: 24 },
 };
 
+// Whether each mode starts out going in a straight line rather than along the
+// roads. Trains are not here: they are bound to their rails, so they are
+// never offered the choice.
+export const STRAIGHT_LINE = { walk: false, horse: false, airship: true };
+
 // True when `speed` is one the mode's slider can be set to.
 export function validSpeed(mode, speed) {
   const s = SPEEDS[mode];

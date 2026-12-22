@@ -16,7 +16,8 @@ with one command.
   other point.
 - **Directions** between cities on foot, on horseback, by train or by
   airship. Travel times depend on distance, terrain, your Speed and how many
-  hours you travel each day, and you can choose to avoid water.
+  hours you travel each day, and you can choose to avoid water or
+  to go in a straight line instead of by road.
 - **Day-by-day itinerary**, with every night's camp or town marked on the map.
 - **Light and dark themes**, or follow the system setting.
 
@@ -157,7 +158,10 @@ miles an hour.
 - Off-road, hills, forest and desert halve your speed; mountains and swamp cut
   it to a third. Roads take away half of that penalty.
 - Ships sail at 4 mph around the clock.
-- Airships fly in a straight line, and no terrain slows them.
+- Airships fly in a straight line, or along the roads if you turn "Straight
+  line" off. No terrain slows them.
+- With "Straight line" on, walkers and riders go off-road directly to the
+  destination, and take a ship where the line crosses water.
 - Trains slow down on harder ground, and you ride to and from stations.
 
 The railways are an invention of this map, and borders and distances are

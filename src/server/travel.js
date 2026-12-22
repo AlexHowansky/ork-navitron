@@ -12,7 +12,7 @@ export const MODES = {
   horse: { label: "Horseback", land: "horse" },
   // Train journeys ride the rail network and reach stations on horseback.
   train: { label: "Train", land: "horse", rail: true },
-  // Airships fly straight there and use none of the ways on the ground.
+  // Airships fly straight there, or along the roads and sea lanes below.
   airship: { label: "Airship", air: true },
 };
 
@@ -88,9 +88,8 @@ export function speedFactor(wayKind, terrain) {
 export function meansFor(mode, wayKind) {
   const m = MODES[mode];
   if (!m) return null;
-  if (m.air || wayKind === "air") {
-    return m.air && wayKind === "air" ? "airship" : null;
-  }
+  if (m.air) return wayKind === "rail" ? null : "airship";
+  if (wayKind === "air") return null;
   if (wayKind === "ferry") return "ship";
   if (wayKind === "rail") return m.rail ? "train" : null;
   return m.land;
@@ -106,7 +105,7 @@ export function legTime(mode, wayKind, terrain,
   let hours = 0;
   let miles = 0;
   for (const [kind, len] of Object.entries(terrain)) {
-    const factor = wayKind === "ferry" || wayKind === "air" ? 1
+    const factor = wayKind === "ferry" || means === "airship" ? 1
       : speedFactor(wayKind, kind);
     hours += len / (mph * factor);
     miles += len;
@@ -119,7 +118,7 @@ export function legTime(mode, wayKind, terrain,
 export function bestMilesPerDay(mode, travelHours = defaultHours(mode),
   speed = undefined) {
   const m = MODES[mode];
-  const options = [m.land, "ship"];
+  const options = m.air ? ["airship"] : [m.land, "ship"];
   if (m.rail) options.push("train");
   return Math.max(...options.map((o) =>
     milesPerHour(o, mode, speed) * dailyHours(o, travelHours)));

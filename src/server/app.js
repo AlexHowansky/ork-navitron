@@ -5,6 +5,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { LAYERS } from "./db.js";
 import { log } from "./log.js";
+import { createGround } from "./ground.js";
 import { findRoute, RouteError } from "./routing.js";
 import { SPEEDS, TRAVEL_HOURS, validSpeed } from "../shared/speeds.js";
 import { MODES } from "./travel.js";
@@ -100,6 +101,9 @@ export function createApp({ db, graph, distDir, underlay,
       ({ id, name, nation, rank, station }))
       .sort((a, b) => a.name.localeCompare(b.name))
     : [];
+  // Reads the map's shapes, so it waits for the first straight line.
+  let ground;
+  const groundAt = (at) => (ground ??= createGround(db))(at);
   const routeLimit = rateLimiter({ limit: routesPerMinute,
     windowMs: 60_000 });
   const logLimit = rateLimiter({ limit: 10, windowMs: 60_000 });
@@ -172,6 +176,12 @@ export function createApp({ db, graph, distDir, underlay,
         throw new HttpError(400, "The water travel choice wasn't "
           + "understood. Reload the page and try again.");
       }
+      // Without a choice, each mode goes its usual way.
+      const straight = url.searchParams.get("straight");
+      if (straight !== null && straight !== "0" && straight !== "1") {
+        throw new HttpError(400, "The straight line choice wasn't "
+          + "understood. Reload the page and try again.");
+      }
       const range = TRAVEL_HOURS[mode];
       const hoursText = url.searchParams.get("hours");
       const travelHours = hoursText === null ? undefined : Number(hoursText);
@@ -189,7 +199,8 @@ export function createApp({ db, graph, distDir, underlay,
           + `feet, in steps of ${s.step}.`);
       }
       return json(findRoute(graph, from, to, mode,
-        { avoidWater: avoid === "1", travelHours, speed }));
+        { avoidWater: avoid === "1", groundAt, travelHours, speed,
+          straight: straight === null ? undefined : straight === "1" }));
     }
 
     if (path === "/api/underlay" && method === "GET") {

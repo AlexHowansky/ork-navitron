@@ -372,6 +372,51 @@ describe("nights in towns", () => {
   });
 });
 
+describe("straight line", () => {
+  const go = (query) => get(`/api/route?${query}`);
+
+  test("walkers and riders use the roads unless told otherwise", async () => {
+    for (const mode of ["walk", "horse"]) {
+      const trip = `from=egorian&to=kerse&mode=${mode}`;
+      const road = await (await go(trip)).json();
+      const line = await (await go(`${trip}&straight=1`)).json();
+      expect(road.straight).toBe(false);
+      expect(line.straight).toBe(true);
+      expect(line.miles).toBeLessThan(road.miles);
+      expect(line.miles).toBeCloseTo(Math.hypot(line.to.at[0]
+        - line.from.at[0], line.to.at[1] - line.from.at[1]), 0);
+      expect(line.itinerary.at(-1).stop.kind).toBe("arrive");
+    }
+  });
+
+  test("takes a ship to an island, unless water is avoided", async () => {
+    const trip = "from=westcrown&to=absalom&mode=walk&straight=1";
+    const r = await (await go(trip)).json();
+    expect(r.steps.some((s) => s.means === "ship")).toBe(true);
+    const res = await go(`${trip}&avoidWater=1`);
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toMatch(/crosses water/);
+  });
+
+  test("airships can follow the roads instead", async () => {
+    const trip = "from=egorian&to=kerse&mode=airship";
+    const line = await (await go(trip)).json();
+    const road = await (await go(`${trip}&straight=0`)).json();
+    expect(line.straight).toBe(true);
+    expect(road.straight).toBe(false);
+    expect(road.miles).toBeGreaterThan(line.miles);
+    expect(road.itinerary).toHaveLength(1);
+  });
+
+  test("trains and bad values are refused", async () => {
+    const trip = "from=egorian&to=kerse";
+    const train = await go(`${trip}&mode=train&straight=1`);
+    expect(train.status).toBe(400);
+    expect((await train.json()).error).toMatch(/follow their rails/);
+    expect((await go(`${trip}&mode=walk&straight=yes`)).status).toBe(400);
+  });
+});
+
 describe("airships", () => {
   const fly = async (query = "") => get("/api/route?from=almas&to=absalom"
     + `&mode=airship${query}`);
