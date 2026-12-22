@@ -1,6 +1,7 @@
 dist/
 data/golarion.sqlite*
 node_modules/
+.env
 *.log
 
 # Copyrighted: each user supplies their own copy (see README.md).
