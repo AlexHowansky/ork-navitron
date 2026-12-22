@@ -193,6 +193,8 @@ These were agreed while building the first version; see PLAN.md for detail.
   over ours (`src/server/align.js`), starting from the cities both maps have:
   the coasts end up about 2 miles apart. Far from any shore it is less sure.
   An import that ends with the coasts over 10 miles apart changes nothing.
+  The command does nothing when `settlements.json` is already there, unless
+  it is given `--force`.
 
 * The import also moves our own cities to the wiki's positions, and those it
   does not list, or has past the map's edge, along with their neighbours. The

@@ -3,14 +3,16 @@
 // that project has them. Its coasts and lakes are laid over ours to find out
 // where a place of theirs is on our map (see src/server/align.js).
 //
-//   bun scripts/import-cities.js
+//   bun scripts/import-cities.js [--force]
 //
 // The data is licensed CC BY-NC-SA 4.0, unlike this project's own code, so
 // it is not distributed with the project: each user fetches their own copy
 // (see README.md). Writes data/geo/settlements.json, which git ignores.
+// Does nothing when that file is already there, unless --force is given.
 
-import { renameSync, rmSync } from "node:fs";
+import { existsSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { parseArgs } from "node:util";
 import { gunzipSync } from "node:zlib";
 import {
   alignMaps, coastError, ourShores, theirShores,
@@ -28,6 +30,7 @@ const OUTLINES = "https://codeload.github.com/pf-wikis/mapping-data/tar.gz/"
 // The coasts are normally about 2 miles apart once lined up.
 const MAX_COAST_MILES = 10;
 const GEO = join(import.meta.dir, "..", "data", "geo");
+const FILE = join(GEO, "settlements.json");
 const TARGET = "data/geo/settlements.json";
 const TIMEOUT_MS = 120_000;
 const MAX_BYTES = 60 * 1024 * 1024;
@@ -46,6 +49,19 @@ async function download(url) {
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
+}
+
+let force;
+try {
+  ({ force } = parseArgs({ options: { force: { type: "boolean" } } }).values);
+} catch {
+  log.error("The only option is --force, which downloads the places again.");
+  process.exit(1);
+}
+if (!force && existsSync(FILE)) {
+  log.info("The places are already downloaded: nothing to do. To download "
+    + "them again, use --force", { path: TARGET });
+  process.exit(0);
 }
 
 try {
@@ -78,7 +94,6 @@ try {
   });
   if (!settlements.length) throw new Error("The list holds no new places.");
 
-  const file = join(GEO, "settlements.json");
   // Not in data/geo, where the server would take it for a source file.
   const tmp = join(GEO, "..", "settlements.json.tmp");
   try {
@@ -90,7 +105,7 @@ try {
         + "cities.json.",
       cities: moved, settlements,
     }, null, 1)}\n`);
-    renameSync(tmp, file);
+    renameSync(tmp, FILE);
   } finally {
     rmSync(tmp, { force: true });
   }

@@ -81,9 +81,11 @@ bun run import-cities
 It downloads the settlement list and the coastlines of the
 [PathfinderWiki mapping project](https://github.com/pf-wikis/mapping) (about
 12 MB) and writes `data/geo/settlements.json`. It also moves the 137 cities to
-where that project has them, and the borders, roads and rail follow. Run it
-again to update the list, or delete the file and restart to go back to the
-137 cities in their original places.
+where that project has them, and the borders, roads and rail follow.
+
+Once the file is there, the command does nothing. To update the list, run
+`bun run import-cities --force` and restart. To go back to the 137 cities in
+their original places, delete the file and restart.
 
 - **License:** the list is by the PathfinderWiki contributors, under
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), not
