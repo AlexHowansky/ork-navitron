@@ -175,19 +175,29 @@
     </div>
   </div>
 
-  <!-- Zoom -->
-  <div class="join join-vertical absolute bottom-6 right-3 z-[1000] shadow-xl" role="group" aria-label="Zoom">
-    <button id="zoom-in" type="button" class="btn join-item btn-square bg-base-100" aria-label="Zoom in" title="Zoom in">
-      <i class="fa-solid fa-plus" aria-hidden="true"></i>
+  <!-- Ruler and zoom -->
+  <div class="absolute bottom-6 right-3 z-[1000] flex flex-col gap-2">
+    <button id="ruler-toggle" type="button" class="btn btn-square bg-base-100 shadow-xl" aria-pressed="false"
+            aria-label="Measure distance" title="Measure distance">
+      <i class="fa-solid fa-ruler" aria-hidden="true"></i>
     </button>
-    <button id="zoom-out" type="button" class="btn join-item btn-square bg-base-100" aria-label="Zoom out" title="Zoom out">
-      <i class="fa-solid fa-minus" aria-hidden="true"></i>
-    </button>
-    <button id="zoom-fit" type="button" class="btn join-item btn-square bg-base-100"
-            aria-label="Show the whole region" title="Show the whole region">
-      <i class="fa-solid fa-expand" aria-hidden="true"></i>
-    </button>
+    <div class="join join-vertical shadow-xl" role="group" aria-label="Zoom">
+      <button id="zoom-in" type="button" class="btn join-item btn-square bg-base-100" aria-label="Zoom in" title="Zoom in">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+      </button>
+      <button id="zoom-out" type="button" class="btn join-item btn-square bg-base-100" aria-label="Zoom out" title="Zoom out">
+        <i class="fa-solid fa-minus" aria-hidden="true"></i>
+      </button>
+      <button id="zoom-fit" type="button" class="btn join-item btn-square bg-base-100"
+              aria-label="Show the whole region" title="Show the whole region">
+        <i class="fa-solid fa-expand" aria-hidden="true"></i>
+      </button>
+    </div>
   </div>
+
+  <!-- What the ruler is waiting for, or what it measured -->
+  <p id="ruler-status" role="status"
+     class="invisible pointer-events-none absolute bottom-16 left-3 z-[1000] rounded-box bg-base-100 px-3 py-1.5 text-sm shadow md:bottom-3 md:left-1/2 md:-translate-x-1/2"></p>
 
   <!-- Scale and coordinates -->
   <div class="absolute bottom-3 left-3 z-[1000] flex items-end gap-3 rounded-box bg-base-100/85 px-3 py-1.5 text-xs shadow">

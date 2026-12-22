@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  pointInGeometry, polylineLength, samplePolyline, smooth,
+  formatMiles, pointInGeometry, polylineLength, samplePolyline, smooth,
 } from "../src/shared/geo.js";
 import {
   buildNations, polygonFromRing, terrainAt, terrainMix,
@@ -12,6 +12,14 @@ const square = (x0, y0, x1, y1) =>
 describe("geometry", () => {
   test("polyline length sums its segments", () => {
     expect(polylineLength([[0, 0], [3, 4], [3, 10]])).toBe(11);
+  });
+
+  test("distances read naturally", () => {
+    expect(formatMiles(0)).toBe("0 miles");
+    expect(formatMiles(1.04)).toBe("1 mile");
+    expect(formatMiles(4.56)).toBe("4.6 miles");
+    expect(formatMiles(9.97)).toBe("10 miles");
+    expect(formatMiles(1234.5)).toBe("1,235 miles");
   });
 
   test("samples weigh up to the full length", () => {

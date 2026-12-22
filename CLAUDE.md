@@ -102,6 +102,14 @@ order:
   cities, swap, avoid water, sliders) works the route out again by itself;
   only the latest answer is shown, and a change with no route clears it.
 
+* Implement a ruler that measures the straight-line distance in miles between
+  two points. Its button sits above the zoom buttons. While it is on, a click
+  on the map places a point rather than opening a popup: the first click
+  starts the line, which follows the pointer with the distance above its middle,
+  the second ends it, and the next starts again. A line at the foot of the
+  screen says what to do or what was measured. The button or Escape turns the
+  ruler off and removes the line.
+
 ## Implementation decisions
 
 These were agreed while building the first version; see PLAN.md for detail.

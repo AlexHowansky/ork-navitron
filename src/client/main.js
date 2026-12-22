@@ -4,6 +4,7 @@ import { $ } from "./dom.js";
 import { loadLayers } from "./layers.js";
 import { installErrorReporting, log } from "./log.js";
 import { createMap, initMapControls } from "./map.js";
+import { initRuler } from "./ruler.js";
 import { initSearch } from "./search.js";
 import { initTheme } from "./theme.js";
 import { showError } from "./toast.js";
@@ -40,6 +41,7 @@ function initTabs() {
 const selectTab = initTabs();
 const map = createMap();
 initMapControls(map);
+initRuler(map);
 const cityAction = initDirections(map, { selectTab });
 
 try {

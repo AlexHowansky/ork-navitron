@@ -8,6 +8,12 @@ export function distance(a, b) {
   return Math.hypot(b[0] - a[0], b[1] - a[1]);
 }
 
+// A distance in words: tenths of a mile matter only for short ones.
+export function formatMiles(miles) {
+  const n = miles < 9.95 ? Math.round(miles * 10) / 10 : Math.round(miles);
+  return `${n.toLocaleString("en")} mile${n === 1 ? "" : "s"}`;
+}
+
 export function polylineLength(points) {
   let total = 0;
   for (let i = 1; i < points.length; i++) {
