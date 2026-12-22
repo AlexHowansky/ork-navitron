@@ -62,7 +62,9 @@ runs on your own computer: apart from downloading
 a 5 MB model the first time, it uses no network. The result goes into
 `data/tiles/`, and the original is not changed. Run it again if you replace
 the image; if the tiles are already up to date it does nothing. To upscale
-again anyway, delete `data/tiles/` first. The finest texture is the model's
+again anyway, delete `data/tiles/` first. You can copy `data/tiles/` to another
+of your computers, as long as `data/satellite.jpg` is the same file there. The
+finest texture is the model's
 guess, not real detail.
 
 The image and its tiles are ignored by git: please don't commit or share them.

@@ -10,6 +10,14 @@ import { log } from "./log.js";
 
 const SATELLITE_OPACITY = 0.85;
 
+// What meta.json's `source` says of the image its tiles were made from. It
+// goes by the contents, not the file's date, so that tiles still match when
+// they are copied to another computer.
+export function imageSource(bytes) {
+  return { sha256: new Bun.CryptoHasher("sha256").update(bytes)
+    .digest("hex") };
+}
+
 // Whether there are upscaled tiles made from the image as it is now, to the
 // present layout. `bun run upscale` writes meta.json last, so tiles that have
 // one are complete.
@@ -17,10 +25,9 @@ export function tilesAreCurrent(root) {
   const image = join(root, SATELLITE_IMAGE);
   const meta = join(root, TILES_DIR, "meta.json");
   if (!existsSync(image) || !existsSync(meta)) return false;
-  const { size, mtimeMs } = statSync(image);
-  const wanted = { source: { size, mtimeMs }, bounds: SATELLITE_BOUNDS,
-    tiles: TILES };
   try {
+    const wanted = { source: imageSource(readFileSync(image)),
+      bounds: SATELLITE_BOUNDS, tiles: TILES };
     return Bun.deepEquals(JSON.parse(readFileSync(meta, "utf8")), wanted);
   } catch {
     return false; // Unreadable is as good as out of date.

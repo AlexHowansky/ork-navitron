@@ -1,7 +1,7 @@
 // Runs the request handler against a freshly seeded database.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync }
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync }
   from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,7 +9,8 @@ import { createApp, ftsQuery } from "../src/server/app.js";
 import { openDatabase } from "../src/server/db.js";
 import { buildGraph } from "../src/server/routing.js";
 import { seed } from "../src/server/seed.js";
-import { findUnderlay, tilesAreCurrent } from "../src/server/underlay.js";
+import { findUnderlay, imageSource, tilesAreCurrent }
+  from "../src/server/underlay.js";
 import { MAP_HEIGHT, MAP_WIDTH } from "../src/shared/geo.js";
 import { SATELLITE_BOUNDS, TILES } from "../src/shared/satellite.js";
 
@@ -76,9 +77,8 @@ describe("satellite image", () => {
     put("satellite.jpg", "sat");
     put("other.webp", "private");
     put("tiles/5/23/33.webp", "tile");
-    const { size, mtimeMs } = statSync(join(root, "data", "satellite.jpg"));
     put("tiles/meta.json", JSON.stringify(change({
-      source: { size, mtimeMs }, bounds: SATELLITE_BOUNDS, tiles: TILES })));
+      source: imageSource("sat"), bounds: SATELLITE_BOUNDS, tiles: TILES })));
     return createApp({ db, graph: null, distDir: dir,
       underlay: findUnderlay(root) });
   };
@@ -99,7 +99,7 @@ describe("satellite image", () => {
   });
 
   test("tiles of another image are not used", async () => {
-    const a = withTiles((m) => ({ ...m, source: { size: 1, mtimeMs: 1 } }));
+    const a = withTiles((m) => ({ ...m, source: imageSource("old") }));
     const layer = await (await ask(a, "/api/underlay")).json();
     expect(layer.url).toBe("/underlay/satellite.jpg");
     expect(layer.tiles).toBeUndefined();
@@ -114,9 +114,10 @@ describe("satellite image", () => {
     expect(tilesAreCurrent(root)).toBe(false);
     writeFileSync(image, "sat");
     expect(tilesAreCurrent(root)).toBe(false);
-    const { size, mtimeMs } = statSync(image);
-    writeFileSync(meta, JSON.stringify({ source: { size, mtimeMs },
+    writeFileSync(meta, JSON.stringify({ source: imageSource("sat"),
       bounds: SATELLITE_BOUNDS, tiles: TILES }));
+    expect(tilesAreCurrent(root)).toBe(true);
+    utimesSync(image, 1, 1); // As when copied from another computer.
     expect(tilesAreCurrent(root)).toBe(true);
     writeFileSync(image, "another");
     expect(tilesAreCurrent(root)).toBe(false);

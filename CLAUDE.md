@@ -169,7 +169,8 @@ These were agreed while building the first version; see PLAN.md for detail.
   `bun run trace` is tuned to it. The model is downloaded into
   `data/models/` and checked against its SHA-256. The tiles derive from a
   copyrighted image, so they are kept out of git and never distributed.
-  The command does nothing when the tiles there already match the image and
+  The command does nothing when the tiles there already match the image (by
+  the SHA-256 of its contents, so tiles can be copied between computers) and
   layout; deleting `data/tiles/` makes it run again. Their layout is in
   `src/shared/satellite.js`. The layer uses them when `data/tiles/meta.json`
   matches the image, or else the image in one piece.

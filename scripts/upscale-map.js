@@ -8,11 +8,10 @@
 // The model is downloaded once into data/models/ and runs on this computer:
 // the image is not sent anywhere. Needs ImageMagick 7.
 
-import { existsSync, mkdirSync, renameSync, rmSync, statSync }
-  from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join } from "node:path";
-import { tilesAreCurrent } from "../src/server/underlay.js";
+import { imageSource, tilesAreCurrent } from "../src/server/underlay.js";
 import { MAP_HEIGHT, MAP_WIDTH } from "../src/shared/geo.js";
 import {
   SATELLITE_BOUNDS, SATELLITE_IMAGE, TILES, TILES_DIR,
@@ -67,7 +66,7 @@ async function readImage() {
       + "missing. It is copyrighted, so it does not come with this project: "
       + "README.md explains how to supply your own copy.");
   }
-  const { size, mtimeMs } = statSync(path);
+  const source = imageSource(await Bun.file(path).bytes());
   const unreadable = `${SATELLITE_IMAGE} could not be read as an image.`;
   const [w, h] = new TextDecoder().decode(await magick(
     ["identify", "-format", "%w %h", path], unreadable))
@@ -75,7 +74,7 @@ async function readImage() {
   const rgb = await magick([path, "-colorspace", "sRGB", "-type", "TrueColor",
     "-depth", "8", "rgb:-"], unreadable);
   if (rgb.length !== w * h * 3) throw new UpscaleError(unreadable);
-  return { w, h, rgb, source: { size, mtimeMs } };
+  return { w, h, rgb, source };
 }
 
 async function loadModel() {
