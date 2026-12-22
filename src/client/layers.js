@@ -123,7 +123,7 @@ export async function loadLayers(map, { onCityAction }) {
               class: "btn btn-xs",
               onclick: () => { map.closePopup(); onCityAction(p.city, "to"); },
             }, icon("flag-checkered"), "Directions to here")),
-          // Imported places credit the wiki they came from.
+          // Every place credits the wiki it came from.
           p.link ? h("p", { class: "pt-1" },
             h("a", { class: "link", href: p.link, target: "_blank",
               rel: "noopener noreferrer" }, "Read more on PathfinderWiki",

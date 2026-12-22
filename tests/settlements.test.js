@@ -7,17 +7,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDatabase } from "../src/server/db.js";
 import {
-  buildTravelGrid, linkSettlements, polygonFromRing, splitWay,
+  bridgeGaps, buildTravelGrid, linkSettlements, polygonFromRing, splitWay,
 } from "../src/server/geobuild.js";
 import { buildGraph, findRoute } from "../src/server/routing.js";
-import { databaseIsStale, hasSettlements, seed }
+import { databaseIsStale, readSettlements, seed }
   from "../src/server/seed.js";
 import {
   convertSettlements, nudgeToLand, readRecords,
 } from "../src/server/settlements.js";
 import { distance } from "../src/shared/geo.js";
+import { LINK, writePlaces } from "./places.js";
 
-const LINK = "https://pathfinderwiki.com/wiki/Test";
 const record = (labels, coordinates, props = {}) => ({
   type: "Feature", geometry: { type: "Point", coordinates },
   properties: { labels, link: LINK, size: 2, ...props },
@@ -68,10 +68,16 @@ describe("converting the list", () => {
   const convert = (extra) => run(extra).settlements;
 
   test("moves our cities to where the list has them", () => {
-    const { moved, known } = run([record("Eleder", [3, 24])]);
+    const { cities: moved, known } = run([record("Eleder", [3, 24])]);
     expect(known).toBe(cities.length);
-    expect(distance(moved.eleder, truth([3, 24]))).toBeLessThan(0.1);
-    expect(distance(moved.c5, truth(grid[5]))).toBeLessThan(0.1);
+    expect(distance(moved.eleder.at, truth([3, 24]))).toBeLessThan(0.1);
+    expect(distance(moved.c5.at, truth(grid[5]))).toBeLessThan(0.1);
+  });
+
+  test("shows our cities under the list's name, if it has them", () => {
+    const { cities: ours } = run([record("Anthusis", [0, 21])]);
+    expect(ours.eleder).toMatchObject({ name: "Anthusis", link: LINK });
+    expect(run([]).cities.eleder.link).toBeUndefined();
   });
 
   test("moves cities it does not list along with their neighbours", () => {
@@ -79,18 +85,18 @@ describe("converting the list", () => {
       const [x, y] = truth([lon, lat]);
       return [x + 30, y - 10];
     };
-    const { moved } = convertSettlements({ features:
+    const { cities: moved } = convertSettlements({ features:
       grid.map((g, i) => record(`City ${i}`, g)) }, {
       cities, nations: [], lakes: [], width: 2400, height: 3400,
       land: [polygonFromRing([[0, 0], [2400, 0], [2400, 3400], [0, 3400]])],
       warpFrom: () => shifted,
     });
-    expect(distance(moved.eleder, shifted([0, 21]))).toBeLessThan(1);
+    expect(distance(moved.eleder.at, shifted([0, 21]))).toBeLessThan(1);
   });
 
   test("a city listed past the edge of our map stays on it", () => {
-    const { moved } = run([record("Eleder", [60, 21])]);
-    expect(distance(moved.eleder, truth([0, 21]))).toBeLessThan(1);
+    const { cities: moved } = run([record("Eleder", [60, 21])]);
+    expect(distance(moved.eleder.at, truth([0, 21]))).toBeLessThan(1);
   });
 
   test("skips our own cities, also under another name", () => {
@@ -135,6 +141,26 @@ describe("splitting a road", () => {
   });
 });
 
+describe("ways through places that are not shown", () => {
+  const shown = [["a", 0], ["b", 100], ["c", 250]]
+    .map(([id, x]) => ({ id, at: [x, 0] }));
+  const way = (a, b, kind = "road") => ({ a, b, kind });
+  test("join the places around them", () => {
+    expect(bridgeGaps([way("a", "x"), way("x", "y"), way("y", "b"),
+      way("y", "c", "trail"), way("c", "end")], shown))
+      .toEqual([way("a", "b"), way("b", "c", "trail")]);
+  });
+  test("keep a road between places that had one, however far", () => {
+    expect(bridgeGaps([way("a", "x"), way("x", "b", "trail"), way("x", "c")],
+      shown)).toEqual([way("a", "c"), way("a", "b", "trail")]);
+  });
+  test("are not doubled, and others stay as they are", () => {
+    const direct = way("b", "a", "trail");
+    expect(bridgeGaps([direct, way("a", "x"), way("x", "b")], shown))
+      .toEqual([direct]);
+  });
+});
+
 describe("ways to villages", () => {
   test("are minor unless they lead on to somewhere larger", () => {
     const land = [polygonFromRing([[0, 0], [600, 0], [600, 200], [0, 200]])];
@@ -162,13 +188,15 @@ describe("seeding with settlements", () => {
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "navitron-settlements-"));
-    await seed(join(dir, "bare.sqlite"), null);
+    const none = join(dir, "none.json");
+    await writePlaces(none);
+    await seed(join(dir, "bare.sqlite"), none);
     bare = openDatabase(join(dir, "bare.sqlite"));
     const road = bare.edges().find((e) => e.kind === "road" && e.miles > 100);
     extra[0].at = road.geometry[road.geometry.length >> 1];
     extra[0].road = [road.a, road.b];
     const file = join(dir, "settlements.json");
-    await Bun.write(file, JSON.stringify({ settlements: extra }));
+    await writePlaces(file, extra);
     await seed(join(dir, "full.sqlite"), file);
     db = openDatabase(join(dir, "full.sqlite"));
     graph = buildGraph(db.nodes(), db.edges());
@@ -199,22 +227,27 @@ describe("seeding with settlements", () => {
   test("a database is stale once its sources have changed", async () => {
     const path = join(dir, "stale.sqlite");
     const file = join(dir, "settlements.json");
-    expect(databaseIsStale(path, null)).toBe(true); // missing
-    await Bun.write(path, Bun.file(join(dir, "bare.sqlite")));
-    expect(databaseIsStale(path, null)).toBe(false);
-    expect(databaseIsStale(path, file)).toBe(true); // places since imported
+    expect(databaseIsStale(path, file)).toBe(true); // missing
+    await Bun.write(path, Bun.file(join(dir, "full.sqlite")));
+    expect(databaseIsStale(path, file)).toBe(false);
+    expect(databaseIsStale(path, join(dir, "gone.json"))).toBe(true);
     utimesSync(path, 1, 1);
-    expect(databaseIsStale(path, null)).toBe(true); // older than its sources
+    expect(databaseIsStale(path, file)).toBe(true); // older than its sources
     writeFileSync(path, "not a database");
-    expect(databaseIsStale(path, null)).toBe(true);
+    expect(databaseIsStale(path, file)).toBe(true);
+  });
+
+  test("cities that are missing or in an old format are refused", async () => {
+    const old = join(dir, "old.json");
+    await Bun.write(old, JSON.stringify({ cities: {}, settlements: [] }));
+    for (const path of [old, join(dir, "gone.json")]) {
+      expect(await readSettlements(path)).toBeNull();
+      await expect(seed(join(dir, "no.sqlite"), path)).rejects
+        .toThrow(/import-cities/);
+    }
   });
 
   test("borders do not move", () => {
     expect(db.layer("nations")).toEqual(bare.layer("nations"));
-  });
-
-  test("the database knows whether it holds them", () => {
-    expect(hasSettlements(join(dir, "full.sqlite"))).toBe(true);
-    expect(hasSettlements(join(dir, "bare.sqlite"))).toBe(false);
   });
 });

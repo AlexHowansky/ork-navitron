@@ -2,8 +2,8 @@
 
 A Google Maps style web app for Golarion, the world of the Pathfinder
 roleplaying game. It covers the Inner Sea region: Avistan and northern
-Garund, with 137 cities and 42 nations. You can add about 600 smaller places
-with one command.
+Garund, with 42 nations and more than 700 cities, towns and villages from
+PathfinderWiki.
 
 ## Features
 
@@ -30,8 +30,9 @@ bun install
 bun run start
 ```
 
-Then open <http://localhost:3000>. The first start takes a few seconds longer
-while the map database is built.
+Then open <http://localhost:3000>. The first start needs an internet connection
+and takes up to a minute longer, while the cities are downloaded and the map
+database is built.
 
 To get directions, open the **Directions** tab and choose two cities, or click
 a city on the map and use the buttons in its popup. To travel by train, switch
@@ -71,10 +72,10 @@ The image and its tiles are ignored by git: please don't commit or share them.
 Anyone who can reach your server can download the
 image, so leave it out if you host the app publicly.
 
-## More places
+## The cities
 
-The map comes with 137 cities. To add about 600 towns and villages, run this
-and restart the server:
+Every city, town and village comes from PathfinderWiki, and its popup links to
+its article there. The first start downloads them, or you can do it yourself:
 
 ```
 bun run import-cities
@@ -82,12 +83,12 @@ bun run import-cities
 
 It downloads the settlement list and the coastlines of the
 [PathfinderWiki mapping project](https://github.com/pf-wikis/mapping) (about
-12 MB) and writes `data/geo/settlements.json`. It also moves the 137 cities to
-where that project has them, and the borders, roads and rail follow.
+12 MB) and writes `data/geo/settlements.json`. Once the file is there, the command does nothing.
+To update the list, run `bun run import-cities --force` and restart.
 
-Once the file is there, the command does nothing. To update the list, run
-`bun run import-cities --force` and restart. To go back to the 137 cities in
-their original places, delete the file and restart.
+`data/geo/cities.json` holds 137 reference points that are never shown as they
+are. They are used to line up the two maps, to work out the borders, and to
+lay out the roads and rail.
 
 - **License:** the list is by the PathfinderWiki contributors, under
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), not
@@ -97,8 +98,8 @@ their original places, delete the file and restart.
 - **Positions are approximate.** Their map is drawn differently from this one,
   so places are shifted to make the coasts and lakes of the two match. That is
   good to a few miles near a shore, and less certain far inland.
-- **The trails and sea crossings to them are invented** by this map, so that
-  directions work everywhere.
+- **The trails and sea crossings to the smaller places are invented** by this
+  map, so that directions work everywhere.
 
 ## Configuration
 
@@ -121,7 +122,7 @@ it and restart the server. You can also set it for a single run, for example
 | `bun run seed`  | Rebuilds the database if `data/geo/` has changed; `--force` rebuilds it anyway |
 | `bun run trace` | Traces the coast and terrain from the satellite image |
 | `bun run upscale` | Sharpens the satellite layer for closer zoom        |
-| `bun run import-cities` | Downloads more places from PathfinderWiki    |
+| `bun run import-cities` | Downloads the cities from PathfinderWiki     |
 
 The code is laid out like this:
 
@@ -130,7 +131,7 @@ The code is laid out like this:
 | `src/client/` | The web page: Leaflet map, search, directions          |
 | `src/server/` | HTTP server, database, routing and itineraries         |
 | `src/shared/` | Code used by both                                      |
-| `scripts/`    | The map tracer and the importer of places              |
+| `scripts/`    | The map tracer, upscaler and city importer             |
 | `data/geo/`   | Source map data                                        |
 | `tests/`      | Tests                                                  |
 

@@ -63,12 +63,11 @@ order:
 
 * Implement a "Cities" layer with the cities and their names, and a separate
   "Borders" layer with the countries, their borders and their names.
-  `bun run import-cities` adds about 600 smaller places to the "Cities"
-  layer, the search and the directions, and moves our own cities to where
-  PathfinderWiki has them. The smallest are of rank `village`,
-  shown only when zoomed in close, as are the trails and sea crossings that
-  lead to nothing but villages. Popups of imported places link to their
-  PathfinderWiki article.
+  Every city, town and village shown comes from PathfinderWiki, about 730 in
+  all, with its name and position from there, and every one of their popups
+  links to its article. The smallest are of rank `village`, shown only when
+  zoomed in close, as are the trails and sea crossings that lead to nothing
+  but villages. The 137 in `data/geo/cities.json` are for calculations only.
 
 * Roads (with trails and sea crossings) and rail are separate layers, "Roads"
   and "Rail". While the Rail layer is off, the Train travel mode is not
@@ -189,23 +188,30 @@ These were agreed while building the first version; see PLAN.md for detail.
 * `bun run import-cities` downloads the settlements and the land and lake
   outlines of PathfinderWiki's mapping project, and writes
   `data/geo/settlements.json`. They are licensed CC BY-NC-SA 4.0, so the file
-  is kept out of git and never distributed, and the app runs without it.
+  is kept out of git and never distributed. There is no map without it, so
+  the server runs the import (`src/server/importer.js`) at start-up when the
+  file is missing or of an older `SETTLEMENTS_FORMAT`, and stops with a plain
+  message if that fails. `bun run seed` asks for the import instead.
   Their coordinates are bent to ours by laying their coasts and lake shores
   over ours (`src/server/align.js`), starting from the cities both maps have:
   the coasts end up about 2 miles apart. Far from any shore it is less sure.
   An import that ends with the coasts over 10 miles apart changes nothing.
-  The command does nothing when `settlements.json` is already there, unless
-  it is given `--force`.
+  The command does nothing when `settlements.json` is already there in the
+  present format, unless it is given `--force`.
 
-* The import also moves our own cities to the wiki's positions, and those it
-  does not list, or has past the map's edge, along with their neighbours. The
-  new positions are in `settlements.json` and are applied when seeding, so
-  borders, roads and rail follow them; `data/geo/cities.json` is not changed
-  and holds good without the import. Imported places never move a border.
+* `data/geo/cities.json` holds reference points, never shown as they are:
+  they line up the two maps, anchor the nations and are the ends of the ways
+  in `routes.json`. The import gives them the wiki's positions, and moves
+  those it does not list, or has past the map's edge, along with their
+  neighbours. Those it lists are shown under the wiki's name with our rank
+  and nation. Those it does not list still shape the borders but appear
+  nowhere: `bridgeGaps` joins the shown places around them directly. Other
+  imported places never move a border.
 
 * When seeding, a road within 10 miles of an imported place is led through
   it, or else a trail (or a ship, for islands) joins it to the nearest place,
-  so everywhere can be reached. The tests seed without the file.
+  so everywhere can be reached. The tests seed from made-up places
+  (`tests/places.js`).
 
 * Stack: Bun, vanilla ES modules, Leaflet with `CRS.Simple`, Tailwind v4 and
   daisyUI 5 via `bun-plugin-tailwind`, Font Awesome 7 Free (solid icons only),

@@ -13,6 +13,7 @@ import { findUnderlay, imageSource, tilesAreCurrent }
   from "../src/server/underlay.js";
 import { MAP_HEIGHT, MAP_WIDTH } from "../src/shared/geo.js";
 import { SATELLITE_BOUNDS, TILES } from "../src/shared/satellite.js";
+import { LINK, UNLISTED, writePlaces } from "./places.js";
 
 let dir;
 let db;
@@ -24,7 +25,9 @@ const get = (path, init) =>
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navitron-test-"));
   const dbPath = join(dir, "test.sqlite");
-  await seed(dbPath, null);
+  const places = join(dir, "settlements.json");
+  await writePlaces(places);
+  await seed(dbPath, places);
   writeFileSync(join(dir, "index.html"), "<!DOCTYPE html><title>t</title>");
   db = openDatabase(dbPath);
   app = createApp({
@@ -202,6 +205,16 @@ describe("routes", () => {
     }
     expect(days.train).toBeLessThan(days.horse);
     expect(days.horse).toBeLessThan(days.walk);
+  });
+
+  test("only cities the wiki lists are shown, each with a link", () => {
+    const { features } = db.layer("cities");
+    expect(features.length).toBeGreaterThan(100);
+    for (const f of features) expect(f.properties.link).toBe(LINK);
+    const ids = [...features.map((f) => f.properties.city),
+      ...db.nodes().map((n) => n.id),
+      ...db.edges().flatMap((e) => [e.a, e.b])];
+    for (const id of UNLISTED) expect(ids).not.toContain(id);
   });
 
   test("every pair of cities is connected", async () => {

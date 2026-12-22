@@ -89,7 +89,10 @@ export function matchCities(records, cities) {
   const pairs = [], fresh = [];
   for (const r of records) {
     const city = ours.get(normalise(r.name)) ?? byId.get(ALIASES[r.name]);
-    if (city) pairs.push({ id: city.id, from: r.at, to: city.at });
+    if (city) {
+      pairs.push({ id: city.id, from: r.at, to: city.at, name: r.name,
+        link: r.link });
+    }
     else fresh.push(r);
   }
   return { pairs, fresh };
@@ -162,5 +165,12 @@ export function convertSettlements(collection, { cities, nations, land,
     settlements.push({ id, name: r.name, rank: r.rank, at,
       ...(nation ? { nation } : {}), link: r.link });
   }
-  return { settlements, moved, known: pairs.length };
+  // A city of ours that the wiki does not list has a position only: it takes
+  // part in the calculations, but is not shown.
+  const listed = new Map(pairs.map((p) => [p.id, p]));
+  const ours = Object.fromEntries(cities.map(({ id }) => {
+    const { name, link } = listed.get(id) ?? {};
+    return [id, { at: moved[id], ...(link ? { name, link } : {}) }];
+  }));
+  return { settlements, cities: ours, known: listed.size };
 }

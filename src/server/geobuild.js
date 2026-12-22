@@ -476,6 +476,54 @@ export function splitWay(points, at, isLand) {
   return dry ? [first, second] : null;
 }
 
+// The ways between the places that are shown. `ways` are { a, b, kind }. Where
+// some led through places that are not, the shown places around that gap are
+// joined directly instead, so that all of them can still be reached: by road
+// where there were roads at both ends, then each to the nearest.
+export function bridgeGaps(ways, shown) {
+  const at = new Map(shown.map((c) => [c.id, c.at]));
+  const kept = ways.filter((w) => at.has(w.a) && at.has(w.b));
+  const cut = ways.filter((w) => !at.has(w.a) || !at.has(w.b));
+  const seen = new Set();
+  for (const start of cut.flatMap((w) => [w.a, w.b])) {
+    if (at.has(start) || seen.has(start)) continue;
+    // Everything hidden that hangs together, and the shown places around it.
+    const around = new Map(); // id -> kinds of the ways that led in
+    const queue = [start];
+    seen.add(start);
+    while (queue.length) {
+      const id = queue.pop();
+      for (const w of cut) {
+        if (w.a !== id && w.b !== id) continue;
+        const other = w.a === id ? w.b : w.a;
+        if (at.has(other)) {
+          around.set(other, [...around.get(other) ?? [], w.kind]);
+        } else if (!seen.has(other)) {
+          seen.add(other);
+          queue.push(other);
+        }
+      }
+    }
+    const kindOf = (a, b) => {
+      const kinds = [...around.get(a), ...around.get(b)];
+      return ["ferry", "trail"].find((k) => kinds.includes(k)) ?? kinds[0];
+    };
+    const [first, ...rest] = around.keys();
+    const joined = [first];
+    while (rest.length) {
+      const { a, b, kind } = joined.flatMap((a) => rest.map((b) =>
+        ({ a, b, kind: kindOf(a, b), d: distance(at.get(a), at.get(b)) })))
+        .sort((p, q) => (q.kind === "road") - (p.kind === "road")
+          || p.d - q.d)[0];
+      joined.push(...rest.splice(rest.indexOf(b), 1));
+      if (kept.some((w) => (w.a === a && w.b === b)
+        || (w.a === b && w.b === a))) continue;
+      kept.push({ a, b, kind });
+    }
+  }
+  return kept;
+}
+
 // Joins settlements to the network of ways, so that every one of them can be
 // reached: a road close by is led through it, or else a trail runs to the
 // nearest place on the same land, or else a ship. `ways` are { a, b, kind,
