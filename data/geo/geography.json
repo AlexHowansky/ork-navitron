@@ -286,8 +286,8 @@
    "kind": "forest",
    "name": "The Shudderwood",
    "at": [
-    1350,
-    362
+    1385,
+    345
    ]
   },
   {
@@ -310,8 +310,8 @@
    "kind": "forest",
    "name": "Estrovian Forest",
    "at": [
-    1812,
-    262
+    1860,
+    264
    ]
   },
   {
@@ -438,8 +438,8 @@
    "kind": "forest",
    "name": "Mierani Forest",
    "at": [
-    700,
-    750
+    668,
+    708
    ]
   }
  ],

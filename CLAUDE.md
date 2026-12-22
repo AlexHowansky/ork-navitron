@@ -57,9 +57,9 @@ order:
 
 * Implement pan/zoom controls.
 
-* The map opens with the reference image and roads and rail on, and the
+* The map opens with the satellite image and roads and rail on, and the
   political and geographic layers off. A search result on a layer that is
-  off switches that layer on. Lakes lie under the reference image.
+  off switches that layer on. Lakes lie under the satellite image.
 
 * Implement a layer with political entities like borders, countries, cities.
 
@@ -101,22 +101,27 @@ order:
 
 These were agreed while building the first version; see PLAN.md for detail.
 
-* Scope is the Inner Sea region (Avistan and northern Garund). Reference maps
-  the user supplied are in `assets/`; `assets/map2.jpg` is the main one for
-  tracing. A raster image can be shown under the vectors as a layer the user
-  toggles ("Reference image"): put it in `data/underlay/`
-  and describe it in `data/underlay.json` as
-  `{ "image": "map.jpg", "bounds": [[x0, y0], [x1, y1]], "opacity": 0.6 }`.
-  That layer shows `assets/map1.jpg`, cropped to its drawn area (y 226-3362
-  px) and placed at bounds `[[28, -1], [2404, 3398]]`, found by matching its
-  water to the traced coast. Both files are local and kept out of git.
+* Scope is the Inner Sea region (Avistan and northern Garund). The satellite
+  map is `data/satellite.jpg`. It is copyrighted, so it is kept out of git
+  and never distributed: each user supplies their own copy, as `README.md`
+  explains. The app runs without it, on the traced data in `data/geo/`; `bun
+  run trace` needs it.
+
+* The "Satellite" layer shows `data/satellite.jpg` when it is there at
+  start-up, placed by the bounds in `src/shared/satellite.js` and clipped to
+  the map. Without it the layer is not offered. No other file in `data/` is
+  ever served.
 
 * `bun run trace` (needs ImageMagick) traces coastlines, lakes, forests and
-  mountains from `assets/map2.jpg` into `data/geo/land.geojson` and
-  `data/geo/traced.json`. One pixel of map2 is 1.25 miles. Cities, nation
-  anchors, names, rivers, deserts, swamps, hills and routes were read off the
-  reference maps by hand into the other files in `data/geo/`. Nation names
-  follow the Remaster (Gravelands, Sarkoris Scar, Ravounel, Vidrian).
+  mountains from `data/satellite.jpg` into `data/geo/land.geojson` and
+  `data/geo/traced.json`, on a grid of 0.8 miles to a cell. The whole image
+  covers `[[4, -43], [2396, 3432]]`, found by matching its water to the coast
+  the cities were placed on. Rivers are dropped by width, and the Eye of
+  Abendego, Worldwound, Shackles and Sodden Lands have rules of their own. A
+  missing or cropped image stops the trace with a plain message. Cities,
+  nation anchors, names, rivers, deserts, swamps, hills and routes were read
+  off the reference maps by hand into the other files in `data/geo/`. Nation
+  names follow the Remaster (Gravelands, Sarkoris Scar, Ravounel, Vidrian).
 
 * Stack: Bun, vanilla ES modules, Leaflet with `CRS.Simple`, Tailwind v4 and
   daisyUI 5 via `bun-plugin-tailwind`, Font Awesome 7 Free (solid icons only),

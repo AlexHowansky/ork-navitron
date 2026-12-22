@@ -6,7 +6,9 @@ import L from "leaflet";
 import { getJson } from "./api.js";
 import { $, h, icon } from "./dom.js";
 import { log } from "./log.js";
-import { boundsOf, coordsToLatLng, toLatLng } from "./map.js";
+import {
+  MAP_HEIGHT, MAP_WIDTH, boundsOf, coordsToLatLng, toLatLng,
+} from "./map.js";
 
 const TERRAIN_NOTES = {
   mountains: "Mountains: greater difficult terrain, a third of normal speed "
@@ -187,7 +189,14 @@ async function initUnderlay(map) {
   }
   const [[x0, y0], [x1, y1]] = cfg.bounds;
   const overlay = L.imageOverlay(cfg.url, boundsOf([x0, y0, x1, y1]), {
-    pane: "underlay", opacity: cfg.opacity, alt: "Reference map image",
+    pane: "underlay", opacity: cfg.opacity, alt: "Satellite map",
+  });
+  // Nothing is drawn outside the map: cut off what the image has there.
+  const cut = (miles, size) => `${Math.max(0, miles / size) * 100}%`;
+  overlay.on("add", () => {
+    overlay.getElement().style.clipPath = `inset(${cut(-y0, y1 - y0)} `
+      + `${cut(x1 - MAP_WIDTH, x1 - x0)} ${cut(y1 - MAP_HEIGHT, y1 - y0)} `
+      + `${cut(-x0, x1 - x0)})`;
   });
   row.classList.remove("hidden");
   const box = $("#layer-underlay");

@@ -2,7 +2,7 @@
 // It is built from its dependencies so tests can run it without a socket.
 
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { join, normalize, relative, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import { LAYERS } from "./db.js";
 import { log } from "./log.js";
 import { findRoute, RouteError } from "./routing.js";
@@ -35,7 +35,6 @@ const MAX_QUERY_LENGTH = 80;
 const MAX_LOG_BYTES = 4096;
 const MAX_ID_LENGTH = 40;
 const ID_PATTERN = /^[a-z0-9-]+$/;
-const UNDERLAY_FILE = /^[\w-]+\.(png|jpe?g|webp)$/i;
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -92,7 +91,7 @@ function listFiles(dir) {
   return files;
 }
 
-export function createApp({ db, graph, distDir, underlay, underlayDir,
+export function createApp({ db, graph, distDir, underlay,
   routesPerMinute = 60 }) {
   const layerCache = new Map();
   const cities = graph
@@ -193,7 +192,7 @@ export function createApp({ db, graph, distDir, underlay, underlayDir,
     if (path === "/api/underlay" && method === "GET") {
       // 204 tells the client there is no underlay, without an error.
       if (!underlay) return new Response(null, { status: 204 });
-      return json(underlay);
+      return json(underlay.layer);
     }
 
     if (path === "/api/log" && method === "POST") {
@@ -221,13 +220,12 @@ export function createApp({ db, graph, distDir, underlay, underlayDir,
     throw new HttpError(404, "Nothing is here.");
   }
 
+  // Only the one image in use is served, never its neighbours on disk.
   function underlayFile(pathname) {
-    const name = decodeURIComponent(pathname.slice("/underlay/".length));
-    if (!underlayDir || !UNDERLAY_FILE.test(name)) return null;
-    const full = normalize(join(underlayDir, name));
-    if (!full.startsWith(normalize(underlayDir) + sep)) return null;
-    if (!existsSync(full)) return null;
-    const file = Bun.file(full);
+    if (pathname !== underlay?.layer.url || !existsSync(underlay.file)) {
+      return null;
+    }
+    const file = Bun.file(underlay.file);
     return new Response(file, {
       headers: { "Content-Type": file.type,
         "Cache-Control": "public, max-age=3600" },

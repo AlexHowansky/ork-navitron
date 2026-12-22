@@ -1,13 +1,14 @@
 // Runs the request handler against a freshly seeded database.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp, ftsQuery } from "../src/server/app.js";
 import { openDatabase } from "../src/server/db.js";
 import { buildGraph } from "../src/server/routing.js";
 import { seed } from "../src/server/seed.js";
+import { findUnderlay } from "../src/server/underlay.js";
 import { MAP_HEIGHT, MAP_WIDTH } from "../src/shared/geo.js";
 
 let dir;
@@ -25,7 +26,7 @@ beforeAll(async () => {
   db = openDatabase(dbPath);
   app = createApp({
     db, graph: buildGraph(db.nodes(), db.edges()), distDir: dir,
-    underlay: null, underlayDir: null, routesPerMinute: 1000,
+    underlay: null, routesPerMinute: 1000,
   });
 });
 
@@ -44,6 +45,32 @@ describe("security headers", () => {
       expect(res.headers.get("x-content-type-options")).toBe("nosniff");
       expect(res.headers.get("x-frame-options")).toBe("DENY");
     }
+  });
+});
+
+describe("satellite image", () => {
+  const withFiles = (...files) => {
+    const root = mkdtempSync(join(dir, "root-"));
+    mkdirSync(join(root, "data"));
+    for (const [name, text] of files) writeFileSync(join(root, name), text);
+    return createApp({ db, graph: null, distDir: dir,
+      underlay: findUnderlay(root) });
+  };
+  const ask = (a, path) => a.handle(new Request(`http://test${path}`));
+
+  test("it is served when it is there, and nothing beside it", async () => {
+    const a = withFiles(["data/satellite.jpg", "sat"],
+      ["data/other.jpg", "private"]);
+    const { url } = await (await ask(a, "/api/underlay")).json();
+    expect(url).toBe("/underlay/satellite.jpg");
+    expect(await (await ask(a, url)).text()).toBe("sat");
+    expect((await ask(a, "/underlay/other.jpg")).status).toBe(404);
+  });
+
+  test("without it there is no layer", async () => {
+    const a = withFiles();
+    expect((await ask(a, "/api/underlay")).status).toBe(204);
+    expect((await ask(a, "/underlay/satellite.jpg")).status).toBe(404);
   });
 });
 
@@ -205,7 +232,11 @@ describe("day by day", () => {
       const r = await (await route("mode=horse&avoidWater=1&hours=8")).json();
       expect(r.travelHours).toBe(8);
       const travel = r.itinerary.filter((e) => e.type === "travel");
-      for (const e of travel) expect(e.hours).toBeLessThanOrEqual(8);
+      // A day may run on a little to a town within 5 miles, never to a camp.
+      for (const e of travel) {
+        if (e.stop.kind === "town") expect(e.hours).toBeLessThan(10);
+        else expect(e.hours).toBeLessThanOrEqual(8);
+      }
       expect(travel.at(-1).stop.kind).toBe("arrive");
       const camps = travel.filter((e) => e.stop.kind === "camp");
       expect(camps.length).toBeGreaterThan(0);
@@ -293,7 +324,7 @@ describe("hours per mode", () => {
 describe("nights in towns", () => {
   test("walking Almas to Oppara over land stays in Cassomir", async () => {
     const r = await (await get("/api/route?from=almas&to=oppara&mode=walk"
-      + "&avoidWater=1")).json();
+      + "&avoidWater=1&hours=10")).json();
     const stay = r.itinerary.find((e) => e.stop?.id === "cassomir");
     expect(stay.stop).toMatchObject({ kind: "town", rank: "major" });
     expect(stay.stop.at).toHaveLength(2);

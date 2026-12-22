@@ -1,6 +1,7 @@
 dist/
 data/golarion.sqlite*
-data/underlay/
-data/underlay.json
 node_modules/
 *.log
+
+# Copyrighted: each user supplies their own copy (see README.md).
+data/satellite.jpg

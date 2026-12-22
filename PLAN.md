@@ -38,7 +38,7 @@ Decisions you confirmed:
     `swamps.geojson`, `hills.geojson` (terrain polygons)
   - `roads.geojson` (lines between city nodes)
   - `rail.geojson` (fictional rail lines between major cities)
-- `data/underlay.json` (optional): image path and bounds for the raster layer.
+- `data/satellite.jpg` (optional, user supplied): the satellite layer.
 - `src/server/`
   - `index.js`: `Bun.serve` routes, security headers, error mapping.
   - `db.js`: opens `data/golarion.sqlite` read-only and holds the prepared
@@ -109,7 +109,7 @@ Decisions you confirmed:
 - The map fills the viewport.
 - A floating left panel holds the search box and directions tabs, about
   22–26rem wide. It grows wider before it would ever scroll.
-- Top right: the layer toggles (Political, Geographic, Underlay when present)
+- Top right: the layer toggles (Political, Geographic, Satellite when present)
   and the theme selector (light/dark/system).
 - Bottom right: zoom +/− and a fit-to-region button. Bottom left: scale bar and
   cursor coordinates.
@@ -148,8 +148,7 @@ Decisions you confirmed:
 3. **Political layer:** add nation polygons, borders, city markers by rank,
    labels that appear by zoom level, popups, and search.
 4. **Geographic layer:** add seas and lakes, rivers, mountains, forests,
-   deserts, swamps and hills. Add the optional raster underlay from
-   `data/underlay.json`.
+   deserts, swamps and hills. Add the optional raster underlay.
 5. **Directions:** build road and rail graphs, terrain sampling in the seed
    script, A* search, the travel model, the directions UI, and the itinerary.
 6. Update `CLAUDE.md` with the architecture decisions above, keeping every line
@@ -190,8 +189,8 @@ the plan made while building:
 - Speeds come from the PF2e travel speed table: walking 2.5 mph (not 3) and a
   horse 4 mph (not 5). Mountains and swamp are greater difficult terrain
   (a third of speed); roads take away half of any terrain penalty.
-- The `data/underlay.json` image is optional; `/api/underlay` answers 204
-  when none is configured.
+- The satellite image is optional; `/api/underlay` answers 204 when it is
+  not there.
 
 ## Geography from reference maps (2026-12-18)
 
@@ -215,7 +214,25 @@ names) were used to check names and borders.
 - Roads, rail and sea lanes (221 in all) are laid out by A* over a 5-mile
   terrain grid built from the traced shapes; sea lanes are then pulled
   straight wherever they have a clear line of sight.
-- At the user's request `assets/map1.jpg` is the toggleable image layer:
-  cropped of its frame into `data/underlay/map1.jpg` and placed by fitting
-  its water to the traced coast (97% agreement): x = 0.99 px + 28,
-  y = 1.084 px - 246 miles. Bounds are in `data/underlay.json`.
+- `map1.jpg` was the toggleable image layer until the satellite map replaced
+  it on 2026-12-22.
+
+## Tracing from the satellite map (2026-12-22)
+
+`data/satellite.jpg` (3268 x 4348, no labels) replaced `map2.jpg` as the
+reference for `bun run trace`. It is copyrighted and not distributed; see
+`README.md` for how to supply a copy.
+
+- The image is stretched onto the existing map frame, so cities, borders and
+  routes kept their places. A least-mismatch fit of its water to the old
+  coast gave bounds `[[4, -43], [2396, 3432]]` with 98.5% agreement.
+- It is resampled to 0.8 miles a cell, so any resolution of the whole image
+  gives much the same trace.
+- Rivers (under 7 miles wide) and reefs (under 6) are dropped. Zones in the
+  script handle the Eye of Abendego (sea), the Worldwound (not mountains),
+  the Sodden Lands (marsh, not forest) and the Shackles (straits kept).
+- It gives 69 landmasses, 27 lakes, 100 forests and 46 mountain ranges.
+- Kerse moved 4 miles to stay on the shore of Lake Encarthan, and three
+  forest names moved into the woods they name.
+- The same image is the "Satellite" layer when it is there at start-up
+  (`src/server/underlay.js`); without it there is no layer.

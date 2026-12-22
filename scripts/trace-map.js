@@ -1,75 +1,211 @@
-// Traces coastlines, lakes, forests and mountain ranges from a reference map
-// image into the map's own vector data. Needs ImageMagick (`magick`).
+// Traces coastlines, lakes, forests and mountain ranges from a satellite-style
+// reference map into the map's own vector data. Needs ImageMagick (`magick`).
 //
-//   bun scripts/trace-map.js [assets/map2.jpg]
+//   bun scripts/trace-map.js [data/satellite.jpg]
 //
-// Writes data/geo/land.geojson and data/geo/traced.json. Pixel (px, py) of
-// the reference image becomes (px, py) * MILES_PER_PX miles on the map.
+// The image is copyrighted and not distributed with the project: each user
+// supplies their own copy (see README.md). Any resolution will do, as long as
+// it is the whole, uncropped picture.
+//
+// Writes data/geo/land.geojson and data/geo/traced.json. The image is laid
+// over a grid of the map frame, one cell to MILES_PER_PX miles, so everything
+// below works in grid cells whatever the size of the image.
 
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { isAbsolute, join, relative } from "node:path";
 import { MAP_HEIGHT, MAP_WIDTH } from "../src/shared/geo.js";
+import { SATELLITE_BOUNDS, SATELLITE_IMAGE } from "../src/shared/satellite.js";
 
 const ROOT = join(import.meta.dir, "..");
-const SOURCE = process.argv[2] ?? join(ROOT, "assets", "map2.jpg");
-export const MILES_PER_PX = 1.25;
+const MILES_PER_PX = 0.8;
+
+// Width over height of the image, to catch a wrong or cropped picture.
+const ASPECT = 3268 / 4348;
+
+// The Eye of Abendego, a hurricane painted over the sea, in miles.
+const EYE = { x: 436, y: 2506, r: 215 };
+// The Worldwound, whose cracked ground looks like mountains, in miles.
+const WORLDWOUND = { x: 1630, y: 200, r: 200 };
+// The Shackles, islands whose straits are narrower than some rivers.
+const SHACKLES = { x: 255, y: 2820, r: 175 };
+// The Sodden Lands, a dark marsh the colour of woods. The marsh itself is
+// drawn by hand in data/geo/geography.json.
+const SODDEN_LANDS = [{ x: 780, y: 2390, r: 125 }, { x: 675, y: 2610, r: 110 }];
+// Water narrower than this many miles is a river, not coast or lake.
+const RIVER_MILES = 7;
+// Land nowhere wider than this many miles is a reef, not an island.
+const REEF_MILES = 6;
+// The polar ice fades out over the sea along the top of the map: land there
+// less than this many miles deep is only its shadow.
+const ICE_MILES = 24;
 
 const log = (message, extra = {}) =>
   console.log(JSON.stringify({ time: new Date().toISOString(), level: "info",
     message, ...extra }));
 
-async function readPixels(path) {
-  const size = Bun.spawnSync(["magick", "identify", "-format", "%w %h", path]);
-  if (size.exitCode !== 0) throw new Error(`Cannot read ${path}`);
-  const [w, h] = size.stdout.toString().trim().split(" ").map(Number);
-  const raw = Bun.spawnSync(["magick", path, "-depth", "8", "rgb:-"],
-    { stdout: "pipe", maxBuffer: 256 * 1024 * 1024 });
-  if (raw.exitCode !== 0) throw new Error(`Cannot decode ${path}`);
-  const rgb = new Uint8Array(raw.stdout);
-  if (rgb.length !== w * h * 3) {
-    throw new Error(`Expected ${w * h * 3} bytes from magick, got ${rgb.length}`);
+// A problem the user can put right: shown without a stack trace.
+class TraceError extends Error {}
+
+const cells = (miles) => Math.round(miles / MILES_PER_PX);
+
+// Whether grid cell `i` lies in a circle given in miles.
+const within = (i, w, { x, y, r }) =>
+  Math.hypot((i % w) * MILES_PER_PX - x,
+    ((i / w) | 0) * MILES_PER_PX - y) < r;
+
+function magick(args, problem) {
+  let run;
+  try {
+    run = Bun.spawnSync(["magick", ...args],
+      { stdout: "pipe", stderr: "pipe", maxBuffer: 256 * 1024 * 1024 });
+  } catch {
+    throw new TraceError("ImageMagick is needed to trace the map: install it "
+      + "so that the `magick` command works, then try again.");
   }
-  return { w, h, rgb };
+  if (run.exitCode !== 0) throw new TraceError(problem);
+  return run.stdout;
+}
+
+// Reads the image onto the map's grid. The sliver of the frame it does not
+// reach takes the colour of the nearest pixel.
+async function readPixels(path, name) {
+  if (!existsSync(path)) {
+    throw new TraceError(`The reference map ${name} is missing. It is `
+      + "copyrighted, so it does not come with this project: README.md "
+      + "explains how to supply your own copy.");
+  }
+  const unreadable = `${name} could not be read as an image.`;
+  const [iw, ih] = magick(["identify", "-format", "%w %h", path], unreadable)
+    .toString().trim().split(" ").map(Number);
+  if (Math.abs(iw / ih / ASPECT - 1) > 0.01) {
+    throw new TraceError(`${name} is ${iw} by ${ih} pixels, which is not the `
+      + "shape of the expected map. Use the whole picture, uncropped.");
+  }
+  const [[x0, y0], [x1, y1]] = SATELLITE_BOUNDS;
+  const sw = cells(x1 - x0), sh = cells(y1 - y0);
+  const src = new Uint8Array(magick([path, "-resize", `${sw}x${sh}!`,
+    "-colorspace", "sRGB", "-type", "TrueColor", "-depth", "8", "rgb:-"],
+  unreadable));
+  if (src.length !== sw * sh * 3) throw new TraceError(unreadable);
+
+  const w = cells(MAP_WIDTH), h = cells(MAP_HEIGHT);
+  const rgb = new Uint8Array(w * h * 3);
+  const clamp = (v, max) => Math.min(max, Math.max(0, v));
+  for (let y = 0, p = 0; y < h; y++) {
+    const row = clamp(y - cells(y0), sh - 1) * sw;
+    for (let x = 0; x < w; x++) {
+      const q = (row + clamp(x - cells(x0), sw - 1)) * 3;
+      rgb[p++] = src[q];
+      rgb[p++] = src[q + 1];
+      rgb[p++] = src[q + 2];
+    }
+  }
+  return { w, h, rgb, image: `${iw}x${ih}` };
 }
 
 // ---- classification ------------------------------------------------------
 
-function classify({ w, h, rgb }, eye) {
+function waterMask({ w, h, rgb }) {
   const water = new Uint8Array(w * h);
-  const tan = new Uint8Array(w * h); // unmistakably land-coloured
   for (let i = 0, p = 0; i < w * h; i++, p += 3) {
     const r = rgb[p], g = rgb[p + 1], b = rgb[p + 2];
-    let isWater = b > r + 28 && b > g + 12 && r < 130;
-    if (eye) {
-      const x = i % w, y = (i / w) | 0;
-      const d = Math.hypot(x - eye.x, y - eye.y);
-      // The painted hurricane: anything bluish-white inside it is sea.
-      if (d < eye.r && b >= r - 4) isWater = true;
-    }
-    water[i] = isWater ? 1 : 0;
-    tan[i] = !isWater && g > b + 15 ? 1 : 0;
+    water[i] = (b > r + 45 && b > g + 14) || within(i, w, EYE) ? 1 : 0;
   }
-  return { water, tan };
+  return water;
 }
 
-// Majority filter: removes thin lines and text strokes.
-function majority(mask, w, h, radius) {
-  const out = new Uint8Array(mask.length);
-  const area = (2 * radius + 1) ** 2;
+// Mean of `values` over the square of the given radius around each cell,
+// clipped at the edges of the grid.
+function boxMean(values, w, h, radius) {
+  const s = new Float64Array((w + 1) * (h + 1));
   for (let y = 0; y < h; y++) {
+    let row = 0;
     for (let x = 0; x < w; x++) {
-      let n = 0;
-      for (let dy = -radius; dy <= radius; dy++) {
-        const yy = Math.min(h - 1, Math.max(0, y + dy));
-        for (let dx = -radius; dx <= radius; dx++) {
-          const xx = Math.min(w - 1, Math.max(0, x + dx));
-          n += mask[yy * w + xx];
-        }
-      }
-      out[y * w + x] = n * 2 > area ? 1 : 0;
+      row += values[y * w + x];
+      s[(y + 1) * (w + 1) + x + 1] = s[y * (w + 1) + x + 1] + row;
+    }
+  }
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - radius), y1 = Math.min(h, y + radius + 1);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - radius), x1 = Math.min(w, x + radius + 1);
+      out[y * w + x] = (s[y1 * (w + 1) + x1] - s[y0 * (w + 1) + x1]
+        - s[y1 * (w + 1) + x0] + s[y0 * (w + 1) + x0])
+        / ((x1 - x0) * (y1 - y0));
     }
   }
   return out;
 }
+
+// Majority filter: removes thin lines and specks.
+const majority = (mask, w, h, radius) =>
+  Uint8Array.from(boxMean(mask, w, h, radius), (v) => (v > 0.5 ? 1 : 0));
+
+// Cells within `radius` of a set cell (chamfer distance). Beyond the grid
+// counts as unset.
+function dilate(mask, w, h, radius) {
+  const D = Math.SQRT2;
+  const d = Float32Array.from(mask, (v) => (v ? 0 : 1e6));
+  const pull = (i, x, y, dx, dy, cost) => {
+    const xx = x + dx, yy = y + dy;
+    if (xx < 0 || yy < 0 || xx >= w || yy >= h) return;
+    const v = d[yy * w + xx] + cost;
+    if (v < d[i]) d[i] = v;
+  };
+  for (let i = 0; i < w * h; i++) {
+    const x = i % w, y = (i / w) | 0;
+    pull(i, x, y, -1, 0, 1);
+    pull(i, x, y, 0, -1, 1);
+    pull(i, x, y, -1, -1, D);
+    pull(i, x, y, 1, -1, D);
+  }
+  for (let i = w * h - 1; i >= 0; i--) {
+    const x = i % w, y = (i / w) | 0;
+    pull(i, x, y, 1, 0, 1);
+    pull(i, x, y, 0, 1, 1);
+    pull(i, x, y, 1, 1, D);
+    pull(i, x, y, -1, 1, D);
+  }
+  return Uint8Array.from(d, (v) => (v <= radius ? 1 : 0));
+}
+
+const invert = (mask) => mask.map((v) => 1 - v);
+
+// The cells of `mask` in places wide enough to hold a circle this many miles
+// across.
+function wideParts(mask, w, h, miles) {
+  const radius = miles / 2 / MILES_PER_PX;
+  const middles = invert(dilate(invert(mask), w, h, radius));
+  return dilate(middles, w, h, radius).map((v, i) => v & mask[i]);
+}
+
+function dropIceShadow(water, w) {
+  const out = water.slice();
+  const depth = cells(ICE_MILES);
+  for (let x = 0; x < w; x++) {
+    let y = 0;
+    while (y < depth && !water[y * w + x]) y++;
+    if (y < depth) for (let k = 0; k < y; k++) out[k * w + x] = 1;
+  }
+  return out;
+}
+
+// Sinks the reefs, which would otherwise close the straits between islands
+// when the rivers are dropped.
+function dropReefs(water, w, h) {
+  const land = invert(water);
+  const wide = wideParts(land, w, h, REEF_MILES);
+  const out = water.slice();
+  for (const c of components(land, w, h, 1, false).comps) {
+    if (!c.cells.some((i) => wide[i])) for (const i of c.cells) out[i] = 1;
+  }
+  return out;
+}
+
+// Rivers are painted as wide as narrow lakes and join the lakes to the sea.
+const dropRivers = (water, w, h) => wideParts(water, w, h, RIVER_MILES)
+  .map((v, i) => v | (water[i] && within(i, w, SHACKLES) ? 1 : 0));
 
 // Connected components of cells where mask === value.
 function components(mask, w, h, value, eight) {
@@ -218,7 +354,7 @@ function ringsOf(mask, w, h, value, { minArea, keep, tolerance, eight }) {
 // Water that meets the image edge only in a narrow channel would count as
 // open sea: close such channels with a band of land along the edge, which
 // turns a landlocked lake into a lake.
-const CHANNEL_PX = 80;
+const CHANNEL_PX = cells(100);
 const CHANNEL_DEPTH = 4;
 
 function closeEdgeChannels(water, w, h) {
@@ -247,97 +383,67 @@ function closeEdgeChannels(water, w, h) {
 
 // ---- features ------------------------------------------------------------
 
+// Woods are a dense dark olive texture; lone trees are too sparse to count.
 function forestMask({ w, h, rgb }, land) {
-  const m = new Uint8Array(w * h);
-  for (let i = 0, p = 0; i < w * h; i++, p += 3) {
-    const r = rgb[p], g = rgb[p + 1], b = rgb[p + 2];
-    m[i] = land[i] && g > b + 32 && r < 118 && g < 140 ? 1 : 0;
-  }
-  return m;
-}
-
-// Mountains are drawn as dense clusters of small peak icons with dark
-// shading; plains, forests and deserts have few dark pixels. Mark land where
-// dark pixels are dense nearby.
-function mountainMask({ w, h, rgb }, land, iceRows, forest) {
-  // The black coastline outline is not a mountain: ignore land near water.
-  const nearWater = majority(land.map((v) => 1 - v), w, h, 0);
-  const coast = new Uint8Array(w * h);
-  const C = 7;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      if (!nearWater[y * w + x]) continue;
-      for (let dy = -C; dy <= C; dy += 1) {
-        const yy = y + dy;
-        if (yy < 0 || yy >= h) continue;
-        for (let dx = -C; dx <= C; dx += 1) {
-          const xx = x + dx;
-          if (xx >= 0 && xx < w) coast[yy * w + xx] = 1;
-        }
-      }
-    }
-  }
   const dark = new Uint8Array(w * h);
   for (let i = 0, p = 0; i < w * h; i++, p += 3) {
-    dark[i] = land[i] && !coast[i] && !forest[i]
-      && rgb[p] + rgb[p + 1] + rgb[p + 2] < 170 ? 1 : 0;
+    const r = rgb[p], g = rgb[p + 1], b = rgb[p + 2];
+    dark[i] = land[i] && g >= r && g > b + 18 && g < 150
+      && !SODDEN_LANDS.some((zone) => within(i, w, zone)) ? 1 : 0;
   }
-  const s = new Int32Array((w + 1) * (h + 1));
-  for (let y = 0; y < h; y++) {
-    let row = 0;
-    for (let x = 0; x < w; x++) {
-      row += dark[y * w + x];
-      s[(y + 1) * (w + 1) + x + 1] = s[y * (w + 1) + x + 1] + row;
-    }
+  return boxMean(dark, w, h, cells(5)).map((v) => (v > 0.6 ? 1 : 0));
+}
+
+// Mountains are painted relief: brown or grey slopes much darker than the
+// ground around them, packed close together. Trees are green, so they do not
+// count, and nor does the shading along the coast.
+function mountainMask({ w, h, rgb }, land, forest) {
+  const light = new Float32Array(w * h);
+  for (let i = 0, p = 0; i < w * h; i++, p += 3) {
+    light[i] = (rgb[p] + rgb[p + 1] + rgb[p + 2]) / 3;
   }
-  const R = 12;
-  const m = new Uint8Array(w * h);
-  for (let y = iceRows; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      if (!land[y * w + x] || forest[y * w + x]) continue;
-      const x0 = Math.max(0, x - R), y0 = Math.max(0, y - R);
-      const x1 = Math.min(w, x + R + 1), y1 = Math.min(h, y + R + 1);
-      const n = s[y1 * (w + 1) + x1] - s[y0 * (w + 1) + x1]
-        - s[y1 * (w + 1) + x0] + s[y0 * (w + 1) + x0];
-      m[y * w + x] = n > (x1 - x0) * (y1 - y0) * 0.12 ? 1 : 0;
-    }
+  const around = boxMean(light, w, h, cells(10));
+  const coast = dilate(invert(land), w, h, cells(5));
+  const slope = new Uint8Array(w * h);
+  for (let i = 0, p = 0; i < w * h; i++, p += 3) {
+    slope[i] = !coast[i] && !forest[i] && rgb[p] >= rgb[p + 1]
+      && light[i] < around[i] - 16
+      && !within(i, w, WORLDWOUND) ? 1 : 0;
   }
-  return m;
+  return boxMean(slope, w, h, cells(12)).map((v) => (v > 0.16 ? 1 : 0));
 }
 
 // ---- main ----------------------------------------------------------------
 
-if (import.meta.main) {
-  const img = await readPixels(SOURCE);
+async function main() {
+  const name = process.argv[2] ?? SATELLITE_IMAGE;
+  const path = isAbsolute(name) ? name : join(ROOT, name);
+  const img = await readPixels(path, relative(ROOT, path));
   const { w, h } = img;
-  log("Read reference image", { w, h });
-  // Map 2 paints the Eye of Abendego over the sea west of the Sodden Lands.
-  const eye = SOURCE.endsWith("map2.jpg") ? { x: 330, y: 1945, r: 165 } : null;
-  const { water: rawWater, tan } = classify(img, eye);
-  const water = majority(majority(rawWater, w, h, 2), w, h, 1);
+  log("Read reference image", { image: img.image, grid: `${w}x${h}` });
+
+  const painted = dropIceShadow(majority(waterMask(img), w, h, 1), w);
+  const water = dropRivers(dropReefs(painted, w, h), w, h);
   closeEdgeChannels(water, w, h);
-  const land = water.map((v) => 1 - v);
+  const land = invert(water);
 
-  // Keep land blobs that hold real land colour (drops text on the sea).
-  const tanCount = (c) => {
-    let n = 0;
-    for (const i of c.cells) n += tan[i];
-    return n >= 25;
-  };
+  // Smallest shapes worth keeping, in square miles.
+  const area = (miles) => miles / MILES_PER_PX ** 2;
   const landRings = ringsOf(land, w, h, 1,
-    { minArea: 90, keep: tanCount, tolerance: 1.0, eight: true });
+    { minArea: area(140), tolerance: 1.0, eight: true });
   const lakeRings = ringsOf(water, w, h, 1,
-    { minArea: 120, keep: (c) => !c.border, tolerance: 1.0, eight: false });
-  log("Traced coast", { landmasses: landRings.length, lakes: lakeRings.length });
+    { minArea: area(150), keep: (c) => !c.border, tolerance: 1.0,
+      eight: false });
+  log("Traced coast", { landmasses: landRings.length,
+    lakes: lakeRings.length });
 
-  const forestCells = majority(forestMask(img, land), w, h, 3);
+  const forestCells = forestMask(img, land);
   const forests = ringsOf(forestCells, w, h, 1,
-    { minArea: 220, tolerance: 2.0, eight: true });
-  const iceRows = 90;
-  const mountains = ringsOf(majority(mountainMask(img, land, iceRows,
-    majority(forestCells, w, h, 0)), w, h, 5),
-    w, h, 1, { minArea: 700, tolerance: 2.5, eight: true });
-  log("Traced terrain", { forests: forests.length, mountains: mountains.length });
+    { minArea: area(350), tolerance: 3.0, eight: true });
+  const mountains = ringsOf(mountainMask(img, land, forestCells), w, h, 1,
+    { minArea: area(1100), tolerance: 4.0, eight: true });
+  log("Traced terrain", { forests: forests.length,
+    mountains: mountains.length });
 
   const land_ = {
     type: "FeatureCollection",
@@ -351,10 +457,20 @@ if (import.meta.main) {
     JSON.stringify(land_));
   await Bun.write(join(ROOT, "data", "geo", "traced.json"), JSON.stringify({
     _comment: "Generated by scripts/trace-map.js; do not edit by hand.",
-    size: [Math.round(w * MILES_PER_PX), Math.round(h * MILES_PER_PX)],
+    size: [MAP_WIDTH, MAP_HEIGHT],
     lakes: lakeRings.map((r) => r.ring),
     forests: forests.map((r) => r.ring),
     mountains: mountains.map((r) => r.ring),
   }));
   log("Wrote data/geo/land.geojson and data/geo/traced.json");
+}
+
+if (import.meta.main) {
+  try {
+    await main();
+  } catch (err) {
+    if (!(err instanceof TraceError)) throw err;
+    console.error(err.message);
+    process.exit(1);
+  }
 }
