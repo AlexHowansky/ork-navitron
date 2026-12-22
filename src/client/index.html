@@ -94,18 +94,21 @@
           </div>
 
           <div class="join w-full" role="group" aria-label="Travel mode">
-            <button type="button" class="btn join-item flex-1" data-mode="walk" aria-pressed="false">
+            <button type="button" class="btn join-item flex-1 px-2" data-mode="walk" aria-pressed="false">
               <i class="fa-solid fa-person-walking" aria-hidden="true"></i> Walk
             </button>
-            <button type="button" class="btn join-item flex-1" data-mode="horse" aria-pressed="false">
+            <button type="button" class="btn join-item flex-1 px-2" data-mode="horse" aria-pressed="false">
               <i class="fa-solid fa-horse" aria-hidden="true"></i> Horse
             </button>
-            <button type="button" class="btn join-item flex-1" data-mode="train" aria-pressed="false">
+            <button type="button" class="btn join-item flex-1 px-2" data-mode="train" aria-pressed="false">
               <i class="fa-solid fa-train" aria-hidden="true"></i> Train
+            </button>
+            <button type="button" class="btn join-item flex-1 px-2" data-mode="airship" aria-pressed="false">
+              <i class="fa-solid fa-crow" aria-hidden="true"></i> Airship
             </button>
           </div>
 
-          <label class="label cursor-pointer gap-2 text-base-content">
+          <label id="route-avoid-water-row" class="label cursor-pointer gap-2 text-base-content">
             <input id="route-avoid-water" type="checkbox" class="checkbox checkbox-sm" />
             Avoid water travel
           </label>
@@ -258,7 +261,7 @@
       <h2 id="about-title" class="pr-8 text-xl font-bold">About Navitron</h2>
       <div class="space-y-3 py-3 text-sm">
         <p>Navitron is an unofficial fan map of the Inner Sea region of Golarion. Coastlines, borders and distances are approximations traced from fan-made reference maps, and the railways are an invention of this map.</p>
-        <p>Travel times follow the Pathfinder travel speed table: a Speed of N feet travels N / 10 mph. Walkers start at Speed 30 (3 mph), a riding horse at 40 (4 mph) and trains at 350 (35 mph); the "Travel speed" and "Travelling each day" sliders change these. Difficult terrain halves speed off-road and greater difficult terrain cuts it to a third. Roads take away half of that penalty.</p>
+        <p>Travel times follow the Pathfinder travel speed table: a Speed of N feet travels N / 10 mph. Walkers start at Speed 30 (3 mph), a riding horse at 40 (4 mph), trains at 350 (35 mph) and airships at 650 (65 mph); the "Travel speed" and "Travelling each day" sliders change these. Difficult terrain halves speed off-road and greater difficult terrain cuts it to a third. Roads take away half of that penalty. Airships fly in a straight line and no terrain slows them.</p>
         <p class="text-base-content/70">This website uses trademarks and/or copyrights owned by Paizo Inc., used under Paizo's Community Use Policy. We are expressly prohibited from charging you to use or access this content. This website is not published, endorsed, or specifically approved by Paizo.</p>
       </div>
     </div>

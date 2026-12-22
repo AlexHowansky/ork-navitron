@@ -1,8 +1,8 @@
 // Breaks a route into days of travel. Walking and riding go in chunks of the
 // chosen hours; each day ends in a town on the way when one comes up near
 // the end of the day, at a settlement close to where the day ends, or else
-// at a camp by the road. Ships and trains run on their own hours and are
-// listed as single voyages.
+// at a camp by the road. Ships, trains and airships run on their own hours
+// and are listed as single voyages.
 
 import { distance, polylineLength } from "../shared/geo.js";
 import { dailyHours, MEANS } from "./travel.js";

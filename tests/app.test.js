@@ -275,6 +275,7 @@ describe("travel speed", () => {
     + `&to=kerse&mode=${mode}${speed ? `&speed=${speed}` : ""}`)).json());
 
   test("each mode has its own default Speed", async () => {
+    expect((await trip("airship")).speed).toBe(650);
     expect((await trip("walk")).speed).toBe(30);
     expect((await trip("horse")).speed).toBe(40);
     expect((await trip("train")).speed).toBe(350);
@@ -282,7 +283,7 @@ describe("travel speed", () => {
 
   test("a faster Speed takes fewer days in every mode", async () => {
     for (const [mode, slow, fast] of [["walk", 20, 40], ["horse", 30, 60],
-      ["train", 150, 600]]) {
+      ["train", 150, 600], ["airship", 300, 1000]]) {
       const a = await trip(mode, slow);
       const b = await trip(mode, fast);
       expect(a.speed).toBe(slow);
@@ -294,6 +295,7 @@ describe("travel speed", () => {
     const cases = [["walk", "65", /Speed from 10 to 60 feet/],
       ["walk", "32", /in steps of 5/], ["horse", "10", /from 20 to 80/],
       ["train", "90", /from 100 to 600/], ["train", "305", /steps of 10/],
+      ["airship", "1010", /from 100 to 1000/],
       ["walk", "x", /Speed from/]];
     for (const [mode, s, message] of cases) {
       const res = await get(`/api/route?from=egorian&to=kerse&mode=${mode}&speed=${s}`);
@@ -328,5 +330,35 @@ describe("nights in towns", () => {
     const stay = r.itinerary.find((e) => e.stop?.id === "cassomir");
     expect(stay.stop).toMatchObject({ kind: "town", rank: "major" });
     expect(stay.stop.at).toHaveLength(2);
+  });
+});
+
+describe("airships", () => {
+  const fly = async (query = "") => get("/api/route?from=almas&to=absalom"
+    + `&mode=airship${query}`);
+
+  test("fly one straight line around the clock", async () => {
+    const r = await (await fly()).json();
+    expect(r.legs).toHaveLength(1);
+    expect(r.legs[0].geometry).toEqual([r.from.at, r.to.at]);
+    const miles = Math.hypot(r.to.at[0] - r.from.at[0],
+      r.to.at[1] - r.from.at[1]);
+    expect(r.miles).toBeCloseTo(miles, 0);
+    expect(r.hours).toBeCloseTo(miles / 65, 1);
+    expect(r.travelHours).toBe(24);
+    expect(r.stops).toEqual([]);
+    expect(r.itinerary).toHaveLength(1);
+    expect(r.itinerary[0]).toMatchObject({ type: "voyage", means: "airship" });
+  });
+
+  test("reach an island even when water travel is avoided", async () => {
+    expect((await fly("&avoidWater=1")).status).toBe(200);
+  });
+
+  test("may fly up to 24 hours a day, unlike the other modes", async () => {
+    expect((await fly("&hours=24")).status).toBe(200);
+    expect((await fly("&hours=25")).status).toBe(400);
+    const walk = await get("/api/route?from=almas&to=oppara&mode=walk&hours=24");
+    expect(walk.status).toBe(400);
   });
 });

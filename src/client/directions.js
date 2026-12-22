@@ -6,15 +6,15 @@ import { getJson } from "./api.js";
 import { confirmDialog } from "./dialog.js";
 import { $, h, icon } from "./dom.js";
 import { log } from "./log.js";
-import { SPEEDS } from "../shared/speeds.js";
+import { SPEEDS, TRAVEL_HOURS } from "../shared/speeds.js";
 import { createCityPicker } from "./citypicker.js";
 import { coordsToLatLng, homePadding, toLatLng } from "./map.js";
 import { showError } from "./toast.js";
 
 const MEANS_LABEL = { walk: "Walk", horse: "Ride", ship: "Sail",
-  train: "Train" };
+  train: "Train", airship: "Fly" };
 const MEANS_ICON = { walk: "person-walking", horse: "horse", train: "train",
-  ship: "ship" };
+  ship: "ship", airship: "crow" };
 const TERRAIN_LABEL = { plains: "Open land", hills: "Hills", forest: "Forest",
   desert: "Desert", swamp: "Swamp", mountains: "Mountains", sea: "Sea" };
 // What a change of travel at a stop means, in words.
@@ -60,6 +60,8 @@ const WIDE = "w-[42rem]";
 
 const round1 = (n) => Math.round(n * 10) / 10;
 
+const countHours = (n) => `${n} hour${n === 1 ? "" : "s"}`;
+
 export function formatHours(hours) {
   if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min`;
   if (hours >= 100) return `${Math.round(hours)} h`;
@@ -94,11 +96,14 @@ export function initDirections(map, { selectTab }) {
     Object.assign(speed, { min: range.min, max: range.max, step: range.step });
     speed.value = String(range.default);
     speed.dispatchEvent(new Event("input"));
-    // Each mode starts at its usual day: trains run 16 hours, walkers and
-    // riders go 8.
+    // Each mode starts at its usual day, too.
     const hours = $("#route-hours");
-    hours.value = m === "train" ? "16" : "8";
+    const day = TRAVEL_HOURS[m];
+    Object.assign(hours, { min: day.min, max: day.max });
+    hours.value = String(day.default);
     hours.dispatchEvent(new Event("input"));
+    // An airship never sails, so there is no water travel to avoid.
+    $("#route-avoid-water-row").classList.toggle("hidden", m === "airship");
     for (const b of modeButtons) {
       const on = b.dataset.mode === m;
       b.classList.toggle("btn-neutral", on);
@@ -144,7 +149,7 @@ export function initDirections(map, { selectTab }) {
   const hoursValue = $("#route-hours-value");
   const showHours = () => {
     const n = Number(hoursInput.value);
-    hoursValue.textContent = `${n} hour${n === 1 ? "" : "s"}`;
+    hoursValue.textContent = countHours(n);
   };
   hoursInput.addEventListener("input", showHours);
   // A new length of day works the route out again.
@@ -256,15 +261,18 @@ export function initDirections(map, { selectTab }) {
             });
             if (ok) clear();
           } }, icon("xmark"), "Clear route")),
-      h("div", { class: "flex flex-wrap gap-1" }, terrain),
+      ...(terrain.length
+        ? [h("div", { class: "flex flex-wrap gap-1" }, terrain)] : []),
       pager,
       list,
-      h("p", { class: "text-xs text-base-content/60" },
-        `${{ walk: `Walking at ${route.speed / 10} mph`,
+      h("p", { class: "text-xs text-base-content/60" }, route.mode === "airship"
+        ? `Flying in a straight line at ${route.speed / 10} mph, `
+          + `${countHours(route.travelHours)} a day.`
+        : `${{ walk: `Walking at ${route.speed / 10} mph`,
           horse: `Riding at ${route.speed / 10} mph`,
           train: `Trains at up to ${route.speed / 10} mph, riding to stations `
             + "at 4 mph" }[route.mode]}, `
-        + `${route.travelHours} hours a day; ships sail around the clock. `
+        + `${countHours(route.travelHours)} a day; ships sail around the clock. `
         + "A day ends "
         + "in a town reached near its end, at a settlement close by, or "
         + "else at a camp."),

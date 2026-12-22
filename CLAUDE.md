@@ -73,8 +73,8 @@ order:
   seas.
 
 * Implement directions calculation between major cities. Provide a selector for
-  walking, riding horseback, and train. Estimate the time travelled based on the
-  selected travel mode, distance, and terrain.
+  walking, riding horseback, train, and airship. Estimate the time
+  travelled based on the selected travel mode, distance, and terrain.
   Start and destination are chosen in city pickers that list cities
   alphabetically and filter as you type; rail stations show a train icon
   (with "rail station" for screen readers) rather than the words.
@@ -90,18 +90,23 @@ order:
   A "Travel speed" slider sets the Speed in feet of what the mode mainly
   travels by; choosing a mode sets its range and default: walking 10 to 60
   in steps of 5 (default 30), horse 20 to 80 in steps of 5 (default 40),
-  train 100 to 600 in steps of 10 (default 350). The ranges are in
+  train 100 to 600 in steps of 10 (default 350), airship 100 to 1,000 in
+  steps of 10 (default 650). These ranges and those of the hours are in
   `src/shared/speeds.js`. Rides to stations and ships keep their own pace.
-  A slider sets the hours of travel per day (1 to 16). Choosing a mode sets
-  it: 16 for train, 8 for walking or horseback. In train mode it is how long
-  the trains run and the rides to stations last each day; ships always sail
-  around the clock. The directions are broken into days of that many
-  hours. A day ends in a town on the route reached near its end (within a
+  A slider sets the hours of travel per day (1 to 16, or 1 to 24 for an
+  airship). Choosing a mode sets it: 24 for airship, 16 for train, 8 for
+  walking or horseback. In train mode it is how long the trains run and the
+  rides to stations last each day; ships always sail around the clock.
+  The directions are broken into days of that many hours. A day
+  ends in a town on the route reached near its end (within a
   quarter of the day, at most 2 hours), at a settlement within 5 miles of
   where it ends (in the town itself when the route passes through it), or
   else at a camp. Every night is marked on the map and in the day list: a
   tent for a camp, `house-chimney` for a town, `hotel` for a capital or
-  major city. Ships and trains are single voyages.
+  major city. Ships, trains and airships are single voyages.
+  An airship flies in one straight line from the start to the destination.
+  It uses no roads, rail or sea lanes, no terrain slows it, and "Avoid water
+  travel" is hidden while it is chosen.
   The day-by-day list is paged so the panel never scrolls.
   Once a start and a different destination are chosen, any change (mode,
   cities, swap, avoid water, sliders) works the route out again by itself;

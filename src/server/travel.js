@@ -3,13 +3,17 @@
 // walkers with Speed 30 make 3 mph and a riding horse (Speed 40) 4 mph,
 // over an 8-hour travel day.
 // Difficult terrain halves travel speed and greater difficult terrain cuts it
-// to a third. Ships and trains are this map's own estimates.
+// to a third. Ships, trains and airships are this map's own estimates.
+
+import { TRAVEL_HOURS } from "../shared/speeds.js";
 
 export const MODES = {
   walk: { label: "Walking", land: "walk" },
   horse: { label: "Horseback", land: "horse" },
   // Train journeys ride the rail network and reach stations on horseback.
   train: { label: "Train", land: "horse", rail: true },
+  // Airships fly straight there and use none of the ways on the ground.
+  airship: { label: "Airship", air: true },
 };
 
 // How each leg is actually travelled.
@@ -18,21 +22,18 @@ export const MEANS = {
   horse: { label: "Ride", mph: 4, hoursPerDay: 8 },
   ship: { label: "Sail", mph: 4, hoursPerDay: 24 },
   train: { label: "Train", mph: 35, hoursPerDay: 16 },
+  airship: { label: "Fly", mph: 65, hoursPerDay: 24 },
 };
-
-// Hours on the move each day: the traveller chooses. 8 is the Pathfinder
-// norm for walking and riding; trains default to 16. Ships sail around the
-// clock whatever is chosen.
-export const TRAVEL_HOURS = { min: 1, max: 16, default: 8 };
 
 // The hours a day a mode starts at when none are chosen.
 export function defaultHours(mode) {
-  return mode === "train" ? MEANS.train.hoursPerDay : TRAVEL_HOURS.default;
+  return TRAVEL_HOURS[mode]?.default;
 }
 
 // The means each mode mainly travels by: the one its Speed setting is for.
 // Anything else (riding to a station, a ship) keeps its own pace.
-const MAIN_MEANS = { walk: "walk", horse: "horse", train: "train" };
+const MAIN_MEANS = { walk: "walk", horse: "horse", train: "train",
+  airship: "airship" };
 
 // Miles per hour for a means of travel in a mode, given the mode's Speed in
 // feet (Speed / 10 mph), or its usual pace when none is given.
@@ -87,6 +88,9 @@ export function speedFactor(wayKind, terrain) {
 export function meansFor(mode, wayKind) {
   const m = MODES[mode];
   if (!m) return null;
+  if (m.air || wayKind === "air") {
+    return m.air && wayKind === "air" ? "airship" : null;
+  }
   if (wayKind === "ferry") return "ship";
   if (wayKind === "rail") return m.rail ? "train" : null;
   return m.land;
@@ -102,7 +106,8 @@ export function legTime(mode, wayKind, terrain,
   let hours = 0;
   let miles = 0;
   for (const [kind, len] of Object.entries(terrain)) {
-    const factor = wayKind === "ferry" ? 1 : speedFactor(wayKind, kind);
+    const factor = wayKind === "ferry" || wayKind === "air" ? 1
+      : speedFactor(wayKind, kind);
     hours += len / (mph * factor);
     miles += len;
   }

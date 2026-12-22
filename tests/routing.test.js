@@ -54,6 +54,14 @@ describe("travel model", () => {
     expect(legTime("train", "rail", { plains: 560 }).days).toBeCloseTo(1);
   });
 
+  test("only airships use the air, and nothing else", () => {
+    expect(meansFor("airship", "air")).toBe("airship");
+    for (const way of ["road", "trail", "rail", "ferry"]) {
+      expect(meansFor("airship", way)).toBeNull();
+    }
+    expect(meansFor("walk", "air")).toBeNull();
+  });
+
   test("the heuristic speed is the fastest available", () => {
     expect(bestMilesPerDay("walk")).toBe(96);
     expect(bestMilesPerDay("train")).toBe(560);

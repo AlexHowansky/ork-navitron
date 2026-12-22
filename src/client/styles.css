@@ -89,6 +89,7 @@
 }
 .map-route-ship { stroke-dasharray: 2 10; }
 .map-route-train { stroke-dasharray: 14 6; }
+.map-route-airship { stroke-dasharray: 20 12; }
 
 .map-city {
   fill: var(--color-base-100);

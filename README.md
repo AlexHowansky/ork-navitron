@@ -13,9 +13,9 @@ Garund, with 137 cities and 42 nations.
 - **Ruler** that measures the straight-line distance between two points.
 - **Radius** tool that draws a circle of so many miles around a city or any
   other point.
-- **Directions** between cities on foot, on horseback or by train. Travel
-  times depend on distance, terrain, your Speed and how many hours you travel
-  each day, and you can choose to avoid water.
+- **Directions** between cities on foot, on horseback, by train or by
+  airship. Travel times depend on distance, terrain, your Speed and how many
+  hours you travel each day, and you can choose to avoid water.
 - **Day-by-day itinerary**, with every night's camp or town marked on the map.
 - **Light and dark themes**, or follow the system setting.
 
@@ -104,15 +104,17 @@ tracer.
 Times follow the Pathfinder travel speed table: a Speed of N feet covers N / 10
 miles an hour.
 
-| Mode  | Default Speed     | Default hours a day |
-| ----- | ----------------- | ------------------- |
-| Walk  | 30 feet (3 mph)   | 8                   |
-| Horse | 40 feet (4 mph)   | 8                   |
-| Train | 350 feet (35 mph) | 16                  |
+| Mode    | Default Speed     | Default hours a day |
+| ------- | ----------------- | ------------------- |
+| Walk    | 30 feet (3 mph)   | 8                   |
+| Horse   | 40 feet (4 mph)   | 8                   |
+| Train   | 350 feet (35 mph) | 16                  |
+| Airship | 650 feet (65 mph) | 24                  |
 
 - Off-road, hills, forest and desert halve your speed; mountains and swamp cut
   it to a third. Roads take away half of that penalty.
 - Ships sail at 4 mph around the clock.
+- Airships fly in a straight line, and no terrain slows them.
 - Trains slow down on harder ground, and you ride to and from stations.
 
 The railways are an invention of this map, and borders and distances are

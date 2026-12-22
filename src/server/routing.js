@@ -66,10 +66,13 @@ export function buildGraph(nodes, edges) {
 // speed is the Speed in feet of what the mode mainly travels by.
 export function findRoute(graph, fromId, toId, mode, { avoidWater = false,
   travelHours: chosenHours, speed: chosenSpeed } = {}) {
-  // Without a choice, walkers and riders go 8 hours a day and trains 16.
+  // Without a choice, walkers and riders go 8 hours a day, trains 16 and
+  // airships 24.
   const travelHours = chosenHours ?? defaultHours(mode);
   const speed = chosenSpeed ?? SPEEDS[mode]?.default;
-  if (!MODES[mode]) throw new RouteError("Choose walking, horseback or train.");
+  if (!MODES[mode]) {
+    throw new RouteError("Choose walking, horseback, train or airship.");
+  }
   const from = graph.nodes.get(fromId);
   const to = graph.nodes.get(toId);
   if (!from || !to) {
@@ -78,6 +81,26 @@ export function findRoute(graph, fromId, toId, mode, { avoidWater = false,
   }
   if (fromId === toId) {
     throw new RouteError("The start and the destination are the same place.");
+  }
+
+  const finish = (legs, overLand) => {
+    const { entries, days } = planItinerary(legs, graph.nodes, travelHours);
+    return {
+      ...summarise(mode, from, to, legs),
+      days: Math.round(days * 10) / 10,
+      avoidWater: overLand,
+      travelHours,
+      speed,
+      itinerary: entries,
+    };
+  };
+
+  if (MODES[mode].air) {
+    // One straight line, whatever lies below; it never needs a ship.
+    const time = legTime(mode, "air", { sky: distance(from.at, to.at) },
+      travelHours, speed);
+    return finish([{ from: from.name, to: to.name, toId, toRank: to.rank,
+      way: "air", ...time, terrain: {}, geometry: [from.at, to.at] }], false);
   }
 
   const perDay = bestMilesPerDay(mode, travelHours, speed);
@@ -132,15 +155,7 @@ export function findRoute(graph, fromId, toId, mode, { avoidWater = false,
     });
     id = step.from;
   }
-  const { entries, days } = planItinerary(legs, graph.nodes, travelHours);
-  return {
-    ...summarise(mode, from, to, legs),
-    days: Math.round(days * 10) / 10,
-    avoidWater,
-    travelHours,
-    speed,
-    itinerary: entries,
-  };
+  return finish(legs, avoidWater);
 }
 
 // Joins consecutive legs travelled the same way into itinerary steps and

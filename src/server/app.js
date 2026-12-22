@@ -6,8 +6,8 @@ import { join, relative, sep } from "node:path";
 import { LAYERS } from "./db.js";
 import { log } from "./log.js";
 import { findRoute, RouteError } from "./routing.js";
-import { SPEEDS, validSpeed } from "../shared/speeds.js";
-import { MODES, TRAVEL_HOURS } from "./travel.js";
+import { SPEEDS, TRAVEL_HOURS, validSpeed } from "../shared/speeds.js";
+import { MODES } from "./travel.js";
 
 export const SECURITY_HEADERS = {
   "Content-Security-Policy": [
@@ -163,23 +163,25 @@ export function createApp({ db, graph, distDir, underlay,
         }
       }
       if (!Object.hasOwn(MODES, mode)) {
-        throw new HttpError(400, "Choose walking, horseback or train.");
+        throw new HttpError(400, "Choose walking, horseback, train or "
+          + "airship.");
       }
       const avoid = url.searchParams.get("avoidWater") ?? "0";
       if (avoid !== "0" && avoid !== "1") {
         throw new HttpError(400, "The water travel choice wasn't "
           + "understood. Reload the page and try again.");
       }
+      const range = TRAVEL_HOURS[mode];
       const hoursText = url.searchParams.get("hours");
       const travelHours = hoursText === null ? undefined : Number(hoursText);
       if (hoursText !== null && (!/^\d{1,2}$/.test(hoursText)
-        || travelHours < TRAVEL_HOURS.min || travelHours > TRAVEL_HOURS.max)) {
-        throw new HttpError(400, `Choose between ${TRAVEL_HOURS.min} and `
-          + `${TRAVEL_HOURS.max} hours of travel a day.`);
+        || travelHours < range.min || travelHours > range.max)) {
+        throw new HttpError(400, `Choose between ${range.min} and `
+          + `${range.max} hours of travel a day.`);
       }
       const speedText = url.searchParams.get("speed");
       const speed = speedText === null ? undefined : Number(speedText);
-      if (speedText !== null && (!/^\d{1,3}$/.test(speedText)
+      if (speedText !== null && (!/^\d{1,4}$/.test(speedText)
         || !validSpeed(mode, speed))) {
         const s = SPEEDS[mode];
         throw new HttpError(400, `Choose a Speed from ${s.min} to ${s.max} `
